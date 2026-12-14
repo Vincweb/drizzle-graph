@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+Caught up with drizzle-kit 1.0.0-rc.5 and rc.6.
+
+- A first migration written by rc.5 onwards lists the nil UUID as its parent. It no longer shows
+  as an unknown parent snapshot, nor makes `--check` warn about it.
+- `--check` and the forked-graph banner suggest
+  `drizzle-kit generate --custom --name merge_migration_heads`, without `--ignore-conflicts`:
+  postgres rejects that flag since rc.5. When the heads conflict, `--check` points to
+  `drizzle-kit generate --fix-conflicts` on postgres.
+- The check panel shows the warnings of a passing check, lists the folders `--fix-conflicts` would
+  delete, and explains the folder errors drizzle-kit now reports — an older snapshot format, a
+  missing parent, a second first migration, a folder that sorts before its parent.
+
 ## 0.2.0
 
 - The page opens in the default browser once the server is up. `--no-open` prints the URL

@@ -1,3 +1,5 @@
 dist
 docs/media
 pnpm-lock.yaml
+# Written by drizzle-kit itself, and kept byte for byte
+test/fixtures/drizzle-kit-rc6

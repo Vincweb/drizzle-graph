@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react'
+import { MERGE_HEADS } from '../../shared/commands'
 import { WELCOME_PATH } from '../../shared/routes'
 import type { Graph } from '../../shared/types'
 import { Link } from './Link'
-
-const COLLAPSE = 'drizzle-kit generate --custom --name merge_migration_heads --ignore-conflicts'
 
 const Banner = ({ children }: { children: ReactNode }) => (
   <div className="min-w-0 rounded-lg border border-warn-line bg-warn-bg px-3 py-2.5">
@@ -31,7 +30,7 @@ export const Banners = ({ graph, error }: { graph: Graph | undefined; error: Err
           <b className="text-xs font-semibold">{graph.heads.length} open heads. </b>
           <span className="text-xs">
             {graph.heads.join(', ')} — collapse them with{' '}
-            <code className="text-xs">{COLLAPSE}</code>
+            <code className="text-xs">{MERGE_HEADS}</code>
           </span>
         </Banner>
       )}

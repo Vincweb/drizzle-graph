@@ -33,6 +33,8 @@ export type MigrationRow = {
 }
 
 export type Graph = {
+  /** The `dialect` the first snapshot names (`postgres`, `sqlite`, …), or empty without one. */
+  dialect: string
   /** `https://github.com/owner/repo`, or empty when the remote is not a GitHub one. */
   repoUrl: string
   /** The migrations folder, relative to the repository root. */
@@ -46,17 +48,43 @@ export type Graph = {
 export type MigrationPayload = { folder: string; sql: string }
 
 export type CheckBranch = {
-  leafPath: string
+  leafPath: string | null
   action: string
   target?: unknown
   statementDescription: string
 }
 
-export type CheckDetail = { parentPath: string; branches: CheckBranch[] }
+export type CheckDetail = { parentPath?: string; branches: CheckBranch[] }
+
+/**
+ * A warning on a passing check: drizzle-kit 1.0.0-rc.5 onwards, postgres only. `merge_needed`
+ * means open branches whose combined state differs from the schema; `schema_changed` means the
+ * schema has moved on since the newest migration.
+ */
+export type CheckWarning = { kind: string; message: string }
+
+/**
+ * The `error` of a failing `drizzle-kit check --output json`. `kind` is set when `code` is
+ * `check_error`: `conflicts` carries `conflicts`, `details` and, on postgres, `fix`; the others
+ * (`malformed`, `order`, `non_latest`, `unsupported`) name the `snapshot` at fault.
+ */
+export type CheckError = {
+  code?: string
+  kind?: string
+  snapshot?: string
+  parentId?: string
+  parentSnapshot?: string
+  baseSnapshot?: string
+  conflicts?: number
+  details?: CheckDetail[]
+  /** The folders `drizzle-kit generate --fix-conflicts` would delete. */
+  fix?: { migrations: string[]; customMigrations: string[] }
+}
 
 export type CheckReport = {
   status?: string
-  error?: { conflicts: number; details: CheckDetail[] }
+  warnings?: CheckWarning[]
+  error?: CheckError
 }
 
 /** What `GET /api/check` answers: the exit code, the parsed report when there is one, the raw output. */

@@ -38,11 +38,18 @@ Drizzle Kit v1 stores migration history as a DAG: each `snapshot.json` pins its 
 when they don't commute. Nothing in the toolchain prints that graph, which makes two situations
 invisible until they hurt:
 
-- **The graph is forked.** `drizzle-kit check` is green on several open heads as long as they
-  commute, so a branch can merge, leave the target forked, and say nothing. The next branch then
-  absorbs the same fork independently, and _that_ is when `check` fails — reporting conflicts on
-  objects neither branch ever touched.
-- **A parent doesn't exist.** A `prevIds` entry no folder declares survives every check.
+- **The graph is forked.** `drizzle-kit check` exits 0 on several open heads as long as they
+  commute, so a branch can merge, leave the target forked, and say nothing. On postgres it adds at
+  most a warning, and only when the schema differs from the heads' combined state. Before
+  drizzle-kit 1.0.0-rc.5, and still on the other dialects, the next branch then absorbs the same
+  fork independently, and _that_ is when `check` fails — reporting conflicts on objects neither
+  branch ever touched.
+- **A parent doesn't exist.** A `prevIds` entry no folder declares survives every check on the
+  dialects other than postgres. On postgres, drizzle-kit 1.0.0-rc.5 onwards stops on it.
+
+drizzle-graph reads migrations folders from any Drizzle Kit v1 release, up to 1.0.0-rc.6: only
+`id` and `prevIds` are read from a snapshot, whether it holds the full schema or, on postgres since
+1.0.0-rc.5, only the change it makes.
 
 ## Install
 
@@ -137,6 +144,13 @@ report, then tells you which kind of conflict you have:
 That distinction is the whole reason this panel exists: `check` gives you the same wall of text
 either way.
 
+On postgres, drizzle-kit 1.0.0-rc.5 onwards compares what each migration wrote rather than the
+statements, so the first case no longer comes up, and it rejects `--ignore-conflicts`. The panel
+then lists the folders `drizzle-kit generate --fix-conflicts` would delete, and warns when one holds
+hand-written SQL. A passing check shows drizzle-kit's warnings, and a broken folder — a snapshot in
+an older format, a missing parent, a folder that sorts before its parent — gets its fix in a
+sentence rather than an exit code.
+
 ## Guard
 
 ```sh
@@ -144,7 +158,11 @@ drizzle-graph --check
 ```
 
 Prints the open heads and exits 1 when there is more than one, so a pull request cannot leave the
-target branch forked. It warns (without failing) about `prevIds` entries no folder declares, which
+target branch forked. To collapse them, it suggests
+`drizzle-kit generate --custom --name merge_migration_heads`: an empty migration whose `prevIds`
+are every head, which drizzle-kit only writes while the heads commute. When they conflict, it
+suggests `drizzle-kit generate --fix-conflicts` on postgres, and `--ignore-conflicts` with real SQL
+on the other dialects. It warns (without failing) about `prevIds` entries no folder declares, which
 are usually pre-existing.
 
 ```yaml

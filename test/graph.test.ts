@@ -86,3 +86,19 @@ test('readMigrationSql refuses a folder outside the migrations directory', () =>
   assert.equal(scanner.readMigrationSql('nope'), null)
   assert.match(scanner.readMigrationSql('20260101000000_init') ?? '', /CREATE TABLE "users"/)
 })
+
+test('a folder drizzle-kit 1.0.0-rc.6 wrote reads the same, nil-UUID root included', () => {
+  const graph = graphOf('drizzle-kit-rc6')
+  assert.equal(graph.dialect, 'postgres')
+  assert.deepEqual(graph.unresolved, [], 'the nil UUID a first migration lists is not a parent')
+  assert.deepEqual(graph.heads, ['20261214225923_merge_migration_heads'])
+  assert.equal(graph.laneCount, 2)
+
+  const merge = graph.rows.find((row) => row.folder === '20261214225923_merge_migration_heads')
+  assert.ok(merge?.isMerge)
+  assert.deepEqual(merge.parentFolders.sort(), [
+    '20261214225834_add_posts',
+    '20261214225835_add_users_name',
+  ])
+  assert.deepEqual(graph.rows.at(-1)?.parentFolders, [], 'and adds no phantom row above init')
+})
