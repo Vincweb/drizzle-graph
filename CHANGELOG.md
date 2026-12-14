@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 Caught up with drizzle-kit 1.0.0-rc.5 and rc.6.
 
