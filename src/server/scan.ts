@@ -3,14 +3,23 @@ import fs from 'fs'
 import path from 'path'
 import type { CheckPayload, CheckReport, Graph, MigrationRow } from '../shared/types'
 
+/**
+ * How a first migration says it has no parent: drizzle-kit up to 1.0.0-rc.4 wrote `[""]`, and
+ * rc.5 onwards writes the nil UUID. Neither is a snapshot any folder could declare.
+ */
+const NO_PARENT = new Set(['', '00000000-0000-0000-0000-000000000000'])
+
 const parseSnapshot = (raw: unknown, folder: string) => {
   if (typeof raw !== 'object' || raw === null || !('id' in raw) || !('prevIds' in raw))
     throw new Error(`${folder}/snapshot.json: missing "id" or "prevIds"`)
   const { id, prevIds } = raw
   if (typeof id !== 'string' || !Array.isArray(prevIds))
     throw new Error(`${folder}/snapshot.json: unexpected shape for "id" or "prevIds"`)
-  const parents = prevIds.filter((prev): prev is string => typeof prev === 'string' && prev !== '')
-  return { id, parents: [...new Set(parents)] }
+  const parents = prevIds.filter(
+    (prev): prev is string => typeof prev === 'string' && !NO_PARENT.has(prev),
+  )
+  const dialect = 'dialect' in raw && typeof raw.dialect === 'string' ? raw.dialect : ''
+  return { id, parents: [...new Set(parents)], dialect }
 }
 
 const splitStatements = (sql: string) => {
@@ -320,14 +329,23 @@ export const createScanner = ({ migrationsDir }: { migrationsDir: string }) => {
       .map((entry) => entry.name)
       .sort()
 
+  const readSnapshot = (folder: string) =>
+    parseSnapshot(
+      JSON.parse(fs.readFileSync(path.join(root, folder, 'snapshot.json'), 'utf8')),
+      folder,
+    )
+
+  /** `postgres`, `sqlite`, … as the first snapshot names it, or empty when there is none. */
+  const readDialect = () => {
+    const [first] = migrationFolders()
+    return first ? readSnapshot(first).dialect : ''
+  }
+
   const readMigrations = () =>
     migrationFolders().map((folder) => {
       const dir = path.join(root, folder)
       const sqlPath = path.join(dir, 'migration.sql')
-      const { id, parents } = parseSnapshot(
-        JSON.parse(fs.readFileSync(path.join(dir, 'snapshot.json'), 'utf8')),
-        folder,
-      )
+      const { id, parents } = readSnapshot(folder)
       const sql = fs.existsSync(sqlPath) ? fs.readFileSync(sqlPath, 'utf8') : ''
       const stamped = /^(\d{14})_(.*)$/.exec(folder)
       const stamp = stamped?.[1] ?? ''
@@ -384,6 +402,7 @@ export const createScanner = ({ migrationsDir }: { migrationsDir: string }) => {
     }))
 
     return {
+      dialect: readDialect(),
       repoUrl: readRepoUrl(),
       repoPath: readRepoPath(),
       laneCount: Math.max(
