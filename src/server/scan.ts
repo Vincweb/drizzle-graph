@@ -267,31 +267,74 @@ const findCycle = <T extends { id: string; folder: string; parents: string[] }>(
   return loop.map((node) => node.folder).sort()
 }
 
-const layout = <T extends { id: string; parents: string[] }>(order: T[]) => {
-  const lanes: (string | null)[] = []
+/**
+ * The trunk: the longest chain from a head down to a first migration, the newest folder winning a
+ * tie. Which head that is cannot be known from the folder alone — it is a reading aid, not a claim
+ * about which branch is `main` — but once chosen it is one unbroken line, and everything else is a
+ * branch off it or a merge into it.
+ */
+const findTrunk = <T extends { id: string; folder: string; parents: string[] }>(order: T[]) => {
+  const byId = new Map(order.map((node) => [node.id, node]))
+  const hasChild = new Set(order.flatMap((node) => node.parents))
+
+  // Children come first in `order`, so walking it backwards meets every parent before its child.
+  const depth = new Map<string, number>()
+  for (const node of [...order].reverse())
+    depth.set(node.id, 1 + Math.max(0, ...node.parents.map((parent) => depth.get(parent) ?? 0)))
+
+  const deepest = (nodes: T[]) =>
+    [...nodes].sort(
+      (a, b) => (depth.get(b.id) ?? 0) - (depth.get(a.id) ?? 0) || b.folder.localeCompare(a.folder),
+    )[0]
+
+  const trunk = new Set<string>()
+  let current = deepest(order.filter((node) => !hasChild.has(node.id)))
+  while (current) {
+    trunk.add(current.id)
+    current = deepest(current.parents.flatMap((parent) => byId.get(parent) ?? []))
+  }
+  return trunk
+}
+
+/**
+ * Lanes, git-log style. Lane 0 is the trunk's and nothing else's: a trunk migration always sits
+ * there, so the main line keeps its place and its colour from the first migration to the last,
+ * whichever branch happens to hold the newest folder.
+ */
+const layout = <T extends { id: string; parents: string[] }>(order: T[], trunk: Set<string>) => {
+  const lanes: (string | null)[] = [null]
+  const freeLane = () => {
+    const free = lanes.indexOf(null, 1)
+    return free === -1 ? lanes.length : free
+  }
+
   return order.map((node) => {
     const before = [...lanes]
-    let lane = lanes.indexOf(node.id)
-    if (lane === -1) {
-      const free = lanes.indexOf(null)
-      lane = free === -1 ? lanes.length : free
-    }
+    const onTrunk = trunk.has(node.id)
+    let lane = onTrunk ? 0 : lanes.indexOf(node.id)
+    if (lane === -1) lane = freeLane()
+
     const incoming = before.flatMap((slot, index) => (slot === node.id ? [index] : []))
     lanes.forEach((slot, index) => {
       if (slot === node.id) lanes[index] = null
     })
     lanes[lane] = null
 
-    const outgoing = node.parents.map((parentId, position) => {
+    const outgoing = node.parents.map((parentId) => {
+      // Trunk to trunk goes straight down lane 0, even when a branch is already heading for the
+      // same parent on a lane of its own: that one joins where the parent is drawn.
+      if (onTrunk && trunk.has(parentId)) {
+        lanes[0] = parentId
+        return 0
+      }
       const existing = lanes.indexOf(parentId)
       if (existing !== -1) return existing
-      const free = position === 0 && lanes[lane] === null ? lane : lanes.indexOf(null)
-      const target = free === -1 ? lanes.length : free
+      const target = lane !== 0 && lanes[lane] === null ? lane : freeLane()
       lanes[target] = parentId
       return target
     })
 
-    return { node, lane, incoming, outgoing, before, after: [...lanes] }
+    return { node, lane, incoming, outgoing, before, after: [...lanes], onTrunk }
   })
 }
 
@@ -472,7 +515,8 @@ export const createScanner = ({ migrationsDir }: { migrationsDir: string }) => {
 
   const buildGraph = (): Graph => {
     const migrations = withPhantomParents(readMigrations())
-    const placed = layout(orderNewestFirst(migrations))
+    const order = orderNewestFirst(migrations)
+    const placed = layout(order, findTrunk(order))
     const commits = readGitHistory()
     const folderById = new Map(placed.map((entry) => [entry.node.id, entry.node.folder]))
     const phantomIds = new Set(migrations.filter((node) => node.phantom).map((node) => node.id))
@@ -495,6 +539,7 @@ export const createScanner = ({ migrationsDir }: { migrationsDir: string }) => {
       // A parent no folder declares is not something this migration merges.
       isMerge: entry.node.parents.filter((id) => !phantomIds.has(id)).length > 1,
       isFork: (childrenOf.get(entry.node.id) ?? []).length > 1,
+      onTrunk: entry.onTrunk,
       isHead: entry.incoming.length === 0 && !entry.node.phantom,
     }))
 

@@ -27,6 +27,11 @@ export type MigrationRow = {
   /** Objects the SQL touches, deduplicated and sorted. */
   tables: string[]
   commit: Commit | null
+  /**
+   * On the longest chain from a head to a first migration. Those all sit on lane 0; which head
+   * the chain ends on is a reading aid, not a claim about which branch is `main`.
+   */
+  onTrunk: boolean
   /** Lane geometry, in lane indices. */
   lane: number
   incoming: number[]

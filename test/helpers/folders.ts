@@ -42,3 +42,24 @@ export const editSnapshot = (
   edit(snapshot)
   fs.writeFileSync(file, JSON.stringify(snapshot, null, 2))
 }
+
+/**
+ * A migrations folder written from a list of `[folder, parents]`, parents first. Ids are made from
+ * the folder names, and `prevIds` keeps the order the parents are given in.
+ */
+export const writeMigrations = (migrations: [folder: string, parents: string[]][]) => {
+  const dir = path.join(emptyFolder(), 'drizzle')
+  for (const [folder, parents] of migrations) {
+    fs.mkdirSync(path.join(dir, folder), { recursive: true })
+    fs.writeFileSync(
+      path.join(dir, folder, 'snapshot.json'),
+      JSON.stringify({
+        id: `id-${folder}`,
+        prevIds: parents.length ? parents.map((parent) => `id-${parent}`) : [''],
+        dialect: 'postgres',
+      }),
+    )
+    fs.writeFileSync(path.join(dir, folder, 'migration.sql'), `-- ${folder}\n`)
+  }
+  return dir
+}

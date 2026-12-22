@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### The graph
+
+- The trunk keeps lane 0. It is the longest chain from a head down to a first migration, and it
+  no longer changes lane and colour with the name of the newest folder: every other line is a
+  branch off it or a merge into it. A branch drawn before the trunk has reached its parent keeps a
+  lane of its own down to that parent, instead of running into whatever sat above it. Rows carry
+  `onTrunk`.
+
 ### The guard
 
 A guard that says "all good" has to have looked. Three things that used to pass now fail.
