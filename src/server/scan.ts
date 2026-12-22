@@ -1,7 +1,29 @@
 import { execFileSync } from 'child_process'
 import fs from 'fs'
 import path from 'path'
-import type { CheckPayload, CheckReport, Graph, MigrationRow } from '../shared/types'
+import type { CheckPayload, CheckReport, Graph, GraphWarning, MigrationRow } from '../shared/types'
+
+export type GraphErrorKind = 'conflict-markers' | 'unreadable' | 'duplicate-id' | 'cycle'
+
+/**
+ * A folder that cannot be read as a graph at all. The guard answers it with "could not check"
+ * rather than with a verdict, and the page names the file instead of printing a stack.
+ */
+export class GraphError extends Error {
+  readonly kind: GraphErrorKind
+  /** The migration folders at fault, for an annotation to point at. */
+  readonly folders: string[]
+
+  constructor(kind: GraphErrorKind, message: string, folders: string[]) {
+    super(message)
+    this.name = 'GraphError'
+    this.kind = kind
+    this.folders = folders
+  }
+}
+
+/** What git leaves in a file it could not merge. */
+const CONFLICT_MARKER = /^(<{7}|={7}|>{7})(\s|$)/m
 
 /**
  * How a first migration says it has no parent: drizzle-kit up to 1.0.0-rc.4 wrote `[""]`, and
@@ -11,10 +33,16 @@ const NO_PARENT = new Set(['', '00000000-0000-0000-0000-000000000000'])
 
 const parseSnapshot = (raw: unknown, folder: string) => {
   if (typeof raw !== 'object' || raw === null || !('id' in raw) || !('prevIds' in raw))
-    throw new Error(`${folder}/snapshot.json: missing "id" or "prevIds"`)
+    throw new GraphError('unreadable', `${folder}/snapshot.json has no "id" or no "prevIds"`, [
+      folder,
+    ])
   const { id, prevIds } = raw
   if (typeof id !== 'string' || !Array.isArray(prevIds))
-    throw new Error(`${folder}/snapshot.json: unexpected shape for "id" or "prevIds"`)
+    throw new GraphError(
+      'unreadable',
+      `${folder}/snapshot.json: "id" should be a string and "prevIds" a list`,
+      [folder],
+    )
   const parents = prevIds.filter(
     (prev): prev is string => typeof prev === 'string' && !NO_PARENT.has(prev),
   )
@@ -206,9 +234,37 @@ const orderNewestFirst = <T extends { id: string; folder: string; parents: strin
       if (left === 0 && parent) ready.push(parent)
     }
   }
-  if (order.length !== nodes.length)
-    throw new Error(`migration graph has a cycle: ordered ${order.length} of ${nodes.length} nodes`)
+  if (order.length !== nodes.length) {
+    const cycle = findCycle(nodes, new Set(order.map((node) => node.id)))
+    throw new GraphError(
+      'cycle',
+      `the graph has a cycle: ${cycle.join(', ')} list each other as parents, directly or not`,
+      cycle,
+    )
+  }
   return order
+}
+
+/**
+ * The folders of one cycle. Whatever the ordering could not place still has a child it is waiting
+ * for, so walking from child to child among those has to come back on itself.
+ */
+const findCycle = <T extends { id: string; folder: string; parents: string[] }>(
+  nodes: T[],
+  placed: Set<string>,
+) => {
+  const stuck = nodes.filter((node) => !placed.has(node.id))
+  const childOf = new Map<string, T>()
+  for (const node of stuck) for (const parent of node.parents) childOf.set(parent, node)
+
+  const walk: T[] = []
+  let current = stuck[0]
+  while (current && !walk.includes(current)) {
+    walk.push(current)
+    current = childOf.get(current.id)
+  }
+  const loop = current ? walk.slice(walk.indexOf(current)) : walk
+  return loop.map((node) => node.folder).sort()
 }
 
 const layout = <T extends { id: string; parents: string[] }>(order: T[]) => {
@@ -329,11 +385,26 @@ export const createScanner = ({ migrationsDir }: { migrationsDir: string }) => {
       .map((entry) => entry.name)
       .sort()
 
-  const readSnapshot = (folder: string) =>
-    parseSnapshot(
-      JSON.parse(fs.readFileSync(path.join(root, folder, 'snapshot.json'), 'utf8')),
-      folder,
-    )
+  const readSnapshot = (folder: string) => {
+    const text = fs.readFileSync(path.join(root, folder, 'snapshot.json'), 'utf8')
+    let raw: unknown
+    try {
+      raw = JSON.parse(text)
+    } catch (error) {
+      if (CONFLICT_MARKER.test(text))
+        throw new GraphError(
+          'conflict-markers',
+          `${folder}/snapshot.json holds git conflict markers: a merge was left unresolved in it`,
+          [folder],
+        )
+      throw new GraphError(
+        'unreadable',
+        `${folder}/snapshot.json is not valid JSON: ${error instanceof Error ? error.message : String(error)}`,
+        [folder],
+      )
+    }
+    return parseSnapshot(raw, folder)
+  }
 
   /** `postgres`, `sqlite`, … as the first snapshot names it, or empty when there is none. */
   const readDialect = () => {
@@ -341,12 +412,13 @@ export const createScanner = ({ migrationsDir }: { migrationsDir: string }) => {
     return first ? readSnapshot(first).dialect : ''
   }
 
-  const readMigrations = () =>
-    migrationFolders().map((folder) => {
+  const readMigrations = () => {
+    const migrations = migrationFolders().map((folder) => {
       const dir = path.join(root, folder)
       const sqlPath = path.join(dir, 'migration.sql')
       const { id, parents } = readSnapshot(folder)
-      const sql = fs.existsSync(sqlPath) ? fs.readFileSync(sqlPath, 'utf8') : ''
+      const hasSql = fs.existsSync(sqlPath)
+      const sql = hasSql ? fs.readFileSync(sqlPath, 'utf8') : ''
       const stamped = /^(\d{14})_(.*)$/.exec(folder)
       const stamp = stamped?.[1] ?? ''
       return {
@@ -358,9 +430,25 @@ export const createScanner = ({ migrationsDir }: { migrationsDir: string }) => {
           ? `${stamp.slice(0, 4)}-${stamp.slice(4, 6)}-${stamp.slice(6, 8)} ${stamp.slice(8, 10)}:${stamp.slice(10, 12)}`
           : '',
         phantom: false,
+        hasSql,
         ...summarize(sql),
       }
     })
+
+    // Two folders under one id cannot both be a node: every edge to that id would be a guess.
+    const folderOf = new Map<string, string>()
+    for (const { id, folder } of migrations) {
+      const first = folderOf.get(id)
+      if (first)
+        throw new GraphError(
+          'duplicate-id',
+          `${first} and ${folder} declare the same snapshot id ${id}: one was copied from the other`,
+          [first, folder],
+        )
+      folderOf.set(id, folder)
+    }
+    return migrations
+  }
 
   const withPhantomParents = (nodes: ReturnType<typeof readMigrations>) => {
     const known = new Set(nodes.map((node) => node.id))
@@ -374,6 +462,7 @@ export const createScanner = ({ migrationsDir }: { migrationsDir: string }) => {
       name: 'unknown parent snapshot',
       createdAt: '',
       phantom: true,
+      hasSql: false,
       statementCount: 0,
       badges: [] as { kind: string; label: string }[],
       tables: [] as string[],
@@ -386,10 +475,16 @@ export const createScanner = ({ migrationsDir }: { migrationsDir: string }) => {
     const placed = layout(orderNewestFirst(migrations))
     const commits = readGitHistory()
     const folderById = new Map(placed.map((entry) => [entry.node.id, entry.node.folder]))
+    const phantomIds = new Set(migrations.filter((node) => node.phantom).map((node) => node.id))
+    const childrenOf = new Map<string, string[]>()
+    for (const { node } of placed)
+      for (const parent of node.parents)
+        childrenOf.set(parent, [...(childrenOf.get(parent) ?? []), node.folder])
 
     const rows: MigrationRow[] = placed.map((entry) => ({
       ...entry.node,
       parentFolders: entry.node.parents.map((id) => folderById.get(id) ?? id),
+      children: (childrenOf.get(entry.node.id) ?? []).sort(),
       commit: commits.get(entry.node.folder) ?? null,
       lane: entry.lane,
       incoming: entry.incoming,
@@ -397,9 +492,40 @@ export const createScanner = ({ migrationsDir }: { migrationsDir: string }) => {
       passThrough: entry.before.flatMap((slot, index) =>
         slot && slot !== entry.node.id && entry.after[index] === slot ? [index] : [],
       ),
-      isMerge: entry.outgoing.length > 1,
+      // A parent no folder declares is not something this migration merges.
+      isMerge: entry.node.parents.filter((id) => !phantomIds.has(id)).length > 1,
+      isFork: (childrenOf.get(entry.node.id) ?? []).length > 1,
       isHead: entry.incoming.length === 0 && !entry.node.phantom,
     }))
+
+    const warnings: GraphWarning[] = []
+    for (const row of rows) {
+      if (row.phantom) continue
+      for (const parent of row.parents) {
+        if (phantomIds.has(parent)) {
+          warnings.push({
+            kind: 'unresolved-parent',
+            folder: row.folder,
+            message: `lists ${parent} in prevIds, but no folder declares that snapshot`,
+          })
+          continue
+        }
+        const parentFolder = folderById.get(parent) ?? ''
+        if (row.folder < parentFolder)
+          warnings.push({
+            kind: 'order',
+            folder: row.folder,
+            message: `sorts before its parent ${parentFolder}, so a migrator going by folder name would run it first`,
+          })
+      }
+      if (!row.hasSql)
+        warnings.push({
+          kind: 'missing-sql',
+          folder: row.folder,
+          message: 'has a snapshot.json but no migration.sql',
+        })
+    }
+    warnings.sort((a, b) => a.folder.localeCompare(b.folder) || a.kind.localeCompare(b.kind))
 
     return {
       dialect: readDialect(),
@@ -412,6 +538,7 @@ export const createScanner = ({ migrationsDir }: { migrationsDir: string }) => {
       rows,
       heads: rows.filter((row) => row.isHead).map((row) => row.folder),
       unresolved: rows.filter((row) => row.phantom).map((row) => row.id),
+      warnings,
     }
   }
 

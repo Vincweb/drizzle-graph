@@ -15,9 +15,13 @@ export type MigrationRow = {
   parents: string[]
   /** Those parents resolved to folder names, or left as ids when no folder declares them. */
   parentFolders: string[]
+  /** The folders that list this one in their `prevIds`, sorted. */
+  children: string[]
   createdAt: string
   /** True for a parent listed in `prevIds` that no folder declares. */
   phantom: boolean
+  /** False for a folder holding a `snapshot.json` but no `migration.sql`. */
+  hasSql: boolean
   statementCount: number
   badges: Badge[]
   /** Objects the SQL touches, deduplicated and sorted. */
@@ -28,8 +32,24 @@ export type MigrationRow = {
   incoming: number[]
   outgoing: number[]
   passThrough: number[]
+  /** More than one parent that a folder declares. */
   isMerge: boolean
+  /** More than one child: where two branches part. */
+  isFork: boolean
   isHead: boolean
+}
+
+/**
+ * Something the folder got wrong without breaking the graph. `unresolved-parent` is a `prevIds`
+ * entry no folder declares, `missing-sql` a snapshot without its `migration.sql`, `order` a folder
+ * that sorts before its parent. The guard prints them, and fails on them under `--strict`.
+ */
+export type GraphWarning = {
+  kind: 'unresolved-parent' | 'missing-sql' | 'order'
+  /** The migration folder it is about. */
+  folder: string
+  /** What is wrong, written to follow the folder name. */
+  message: string
 }
 
 export type Graph = {
@@ -43,6 +63,7 @@ export type Graph = {
   rows: MigrationRow[]
   heads: string[]
   unresolved: string[]
+  warnings: GraphWarning[]
 }
 
 export type MigrationPayload = { folder: string; sql: string }

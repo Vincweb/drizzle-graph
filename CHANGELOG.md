@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased
+
+### The guard
+
+A guard that says "all good" has to have looked. Three things that used to pass now fail.
+
+- Options are strict. One it does not know stops the command with exit 2 and the option that was
+  probably meant — `--chek` used to be ignored, which started the server in a CI job and left it
+  hanging. `--dir=<path>` and a bare `drizzle-graph <path>` name the folder too, where both used to
+  fall back to `./drizzle` without a word.
+- `drizzle-graph check` is the guard as a command; `--check` and `-c` still work.
+- Exit codes tell a verdict from the lack of one: `0` one head, `1` more than one, `2` nothing
+  could be checked. A folder holding no migration exits 2 — it printed `✓ … single head: none`
+  and exited 0, so a wrong path passed. `--allow-empty` is for a project before its first
+  migration.
+- Without `--dir`, the folder is the `out` of the `drizzle.config.*` in the working directory,
+  read as text, before `./drizzle`.
+- A snapshot git left conflict markers in, one that is not JSON, and a cycle are each named in a
+  sentence, where there was a stack trace. Two folders declaring the same snapshot id are refused.
+  The page gets the same sentence, on a `422`.
+- New warnings: a snapshot without its `migration.sql`, and a folder that sorts before its parent.
+  Like a parent no folder declares, they do not fail the guard unless `--strict` is passed.
+- A migration whose second parent is one no folder declares is no longer tagged `merge`.
+- `inspectMigrations()` returns the verdict without printing it, and `GraphError` is what a folder
+  that cannot be read throws. Rows carry `children`, `isFork` and `hasSql`, the graph `warnings`.
+
 ## 0.3.0
 
 Caught up with drizzle-kit 1.0.0-rc.5 and rc.6.

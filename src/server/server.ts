@@ -10,7 +10,7 @@ import {
   discoverMigrationDirs,
   isMigrationDir,
 } from './discover'
-import { createScanner } from './scan'
+import { createScanner, GraphError } from './scan'
 import { DEV_CLIENT, MISSING_CLIENT, clientIsBuilt, devPage, serveClientFile } from './static'
 
 type Scanner = ReturnType<typeof createScanner>
@@ -196,6 +196,12 @@ export const serveMigrationGraph = ({
       // gets the entry HTML and the client reads the URL from there.
       serveClientFile('/', response)
     } catch (error) {
+      // A folder that cannot be read as a graph is the folder's problem, and the message says
+      // which file: the page shows it, and the terminal is spared a stack that names none.
+      if (error instanceof GraphError) {
+        json(response, { error: error.message, kind: error.kind, folders: error.folders }, 422)
+        return
+      }
       console.error(error)
       json(response, { error: error instanceof Error ? error.message : 'unexpected error' }, 500)
     }

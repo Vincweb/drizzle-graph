@@ -44,6 +44,24 @@ const declaredOut = (file: string) => {
 }
 
 /**
+ * The folder the Drizzle config of one directory writes to, the way drizzle-kit itself would find
+ * it: a `drizzle.config.*` right there, and its `out`. Null without a config, or without an `out`
+ * this can read. Only that directory is looked at: a guard that went looking further could settle
+ * on another project's folder and pass on it.
+ */
+export const configuredOut = (cwd: string) => {
+  const configs = entriesOf(cwd)
+    .filter((entry) => entry.isFile() && CONFIG_NAME.test(entry.name))
+    .map((entry) => entry.name)
+    .sort()
+  for (const config of configs) {
+    const dir = declaredOut(path.join(cwd, config))
+    if (dir) return { dir, config }
+  }
+  return null
+}
+
+/**
  * Whether a path can be served: it exists, it is a directory, and it holds at least one
  * migration. The same guard the folder-picking route needs, since that one takes a path from the
  * page and must not turn into "read any directory on this machine".

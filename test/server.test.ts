@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import http, { type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { serveMigrationGraph } from '../src/server/server'
 import type { BrowsePayload, DirsPayload, Graph } from '../src/shared/types'
+import { copyOf } from './helpers/folders'
 
 const fixtures = fileURLToPath(new URL('fixtures', import.meta.url))
 
@@ -59,6 +61,17 @@ test('a folder holding no migration is refused, wherever it is', async () => {
   assert.equal((await graphIn('/etc')).status, 400)
   assert.equal((await graphIn('../../..')).status, 400)
   assert.equal((await fetch(`${origin}/api/check?dir=packages`)).status, 400)
+})
+
+test('a folder that cannot be read as a graph says which file, without a stack', async () => {
+  const broken = copyOf('single-head', (copy) =>
+    fs.writeFileSync(`${copy}/20260101000000_init/snapshot.json`, '<<<<<<< HEAD\n{}\n'),
+  )
+  const answer = await graphIn(broken)
+  assert.equal(answer.status, 422)
+  const body = (await answer.json()) as { error: string; kind: string }
+  assert.equal(body.kind, 'conflict-markers')
+  assert.match(body.error, /20260101000000_init\/snapshot.json holds git conflict markers/)
 })
 
 test('a migration is read from the folder its request names', async () => {
