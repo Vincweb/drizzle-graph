@@ -12,6 +12,7 @@ export type {
   CheckDetail,
   CheckPayload,
   CheckReport,
+  CheckRunner,
   Commit,
   DirsPayload,
   Graph,

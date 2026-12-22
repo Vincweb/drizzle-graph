@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### A migration, and the check
+
+- The panel of a migration shows its parents and children as buttons that open them, steps to the
+  newer and the older one, copies a link to it, and lists its objects. The SQL is coloured and has
+  a copy button. A merge with no SQL, an empty file and a missing `migration.sql` each say which
+  they are.
+- The check panel answers two questions together: is the graph forked, and do its branches agree.
+  A green `drizzle-kit check` on a forked graph is said to be exactly that.
+- A check says what ran: which `drizzle-kit`, its version, from where, how long, the exit code.
+- **A check no longer downloads anything on its own.** With no drizzle-kit installed near the
+  folder it used to run `npx -y drizzle-kit` silently; it now runs nothing, says so, and offers a
+  button that names the download. `CheckPayload` carries `runner` and `needsNpx`.
+- The migrations a check names are links to their rows, and stay lit in the graph while the rest
+  steps back.
+
 ### The terminal
 
 - `drizzle-graph check` draws the fork it found, from the open heads down to the migration they

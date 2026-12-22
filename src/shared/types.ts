@@ -113,8 +113,30 @@ export type CheckReport = {
   error?: CheckError
 }
 
-/** What `GET /api/check` answers: the exit code, the parsed report when there is one, the raw output. */
-export type CheckPayload = { code: number; report: CheckReport | null; raw: string }
+/** Which drizzle-kit a check ran, from where, and how long it took. */
+export type CheckRunner = {
+  /** The command as typed from `cwd`: `node_modules/.bin/drizzle-kit`, or `npx -y drizzle-kit`. */
+  command: string
+  /** The installed version, or empty when it could not be read — and under npx. */
+  version: string
+  /** Where it ran: the folder's parent, relative to the repository root. */
+  cwd: string
+  durationMs: number
+  viaNpx: boolean
+}
+
+/**
+ * What `GET /api/check` answers: the exit code, the parsed report when there is one, the raw
+ * output, and what ran. `needsNpx` means nothing ran: no drizzle-kit is installed near the folder,
+ * and downloading one through npx was not asked for (`&npx=1`).
+ */
+export type CheckPayload = {
+  code: number
+  report: CheckReport | null
+  raw: string
+  runner: CheckRunner | null
+  needsNpx?: boolean
+}
 
 /** A migrations folder the server found on disk, offered on the welcome screen. */
 export type MigrationDirCandidate = {

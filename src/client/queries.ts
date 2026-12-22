@@ -17,7 +17,8 @@ export const useMigrationSql = (dir: string, folder: string | null) =>
   })
 
 /** A check runs `drizzle-kit check` for real, so it only runs when asked. */
-export const useCheck = (dir: string) => useMutation({ mutationFn: () => fetchCheck(dir) })
+export const useCheck = (dir: string) =>
+  useMutation({ mutationFn: (options: { npx?: boolean } = {}) => fetchCheck(dir, options) })
 
 /**
  * The folders the server found around it. Only the picker needs them — finding them walks the

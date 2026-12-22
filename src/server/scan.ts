@@ -360,14 +360,32 @@ const run = (command: string, args: string[], cwd: string) => {
   }
 }
 
+/** The `drizzle-kit` installed nearest a directory, walking up — or null when there is none. */
 const resolveDrizzleKit = (from: string) => {
   let dir = from
   while (true) {
-    const candidate = path.join(dir, 'node_modules', '.bin', 'drizzle-kit')
-    if (fs.existsSync(candidate)) return [candidate, [] as string[]] as const
+    const bin = path.join(dir, 'node_modules', '.bin', 'drizzle-kit')
+    if (fs.existsSync(bin)) return { bin, modules: path.join(dir, 'node_modules') }
     const parent = path.dirname(dir)
-    if (parent === dir) return ['npx', ['-y', 'drizzle-kit']] as const
+    if (parent === dir) return null
     dir = parent
+  }
+}
+
+/** The version a `node_modules` holds of drizzle-kit, read from its manifest, or empty. */
+const installedVersion = (modules: string) => {
+  try {
+    const manifest: unknown = JSON.parse(
+      fs.readFileSync(path.join(modules, 'drizzle-kit', 'package.json'), 'utf8'),
+    )
+    return manifest &&
+      typeof manifest === 'object' &&
+      'version' in manifest &&
+      typeof manifest.version === 'string'
+      ? manifest.version
+      : ''
+  } catch {
+    return ''
   }
 }
 
@@ -612,20 +630,39 @@ export const createScanner = ({ migrationsDir }: { migrationsDir: string }) => {
     return fs.existsSync(sqlPath) ? fs.readFileSync(sqlPath, 'utf8').trim() : ''
   }
 
-  const runDrizzleCheck = (): CheckPayload => {
-    const [command, prefix] = resolveDrizzleKit(cwd)
+  /**
+   * Runs `drizzle-kit check` with the drizzle-kit the project installed. Without one it runs
+   * nothing and says so: `npx` would download a package and execute it, which is the page's to
+   * ask for and the person's to agree to — `allowNpx` — not something a click on "check" implies.
+   */
+  const runDrizzleCheck = ({ allowNpx = false }: { allowNpx?: boolean } = {}): CheckPayload => {
+    const local = resolveDrizzleKit(cwd)
+    if (!local && !allowNpx)
+      return { code: -1, report: null, raw: '', runner: null, needsNpx: true }
+
+    const [command, prefix] = local ? [local.bin, []] : ['npx', ['-y', 'drizzle-kit']]
+    const started = performance.now()
     const { code, stdout } = run(command, [...prefix, 'check', '--output', 'json'], cwd)
+    const runner = {
+      // As someone would type it from the folder it ran in.
+      command: local ? path.relative(cwd, local.bin) : 'npx -y drizzle-kit',
+      version: local ? installedVersion(local.modules) : '',
+      cwd: git(['rev-parse', '--show-prefix']).trim().replace(/\/$/, '') || path.basename(cwd),
+      durationMs: Math.round(performance.now() - started),
+      viaNpx: !local,
+    }
+
     const line = stdout
       .split('\n')
       .map((entry) => entry.trim())
       .reverse()
       .find((entry) => entry.startsWith('{'))
-    if (!line) return { code, report: null, raw: stdout }
+    if (!line) return { code, report: null, raw: stdout, runner }
     try {
       const report = JSON.parse(line) as CheckReport
-      return { code, report, raw: stdout }
+      return { code, report, raw: stdout, runner }
     } catch {
-      return { code, report: null, raw: stdout }
+      return { code, report: null, raw: stdout, runner }
     }
   }
 

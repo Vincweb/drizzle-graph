@@ -31,7 +31,9 @@ export const fetchGraph = (dir: string) => read<Graph>(`/api/graph${dirQuery(dir
 export const fetchMigration = (dir: string, folder: string) =>
   read<MigrationPayload>(`/api/migration${dirQuery(dir)}&folder=${encodeURIComponent(folder)}`)
 
-export const fetchCheck = (dir: string) => read<CheckPayload>(`/api/check${dirQuery(dir)}`)
+/** `npx` is only ever set by the button that says what it downloads. */
+export const fetchCheck = (dir: string, { npx = false }: { npx?: boolean } = {}) =>
+  read<CheckPayload>(`/api/check${dirQuery(dir)}${npx ? '&npx=1' : ''}`)
 
 export const fetchDirs = () => read<DirsPayload>('/api/dirs')
 

@@ -169,7 +169,8 @@ export const serveMigrationGraph = ({
           else json(response, { folder, sql })
           return
         }
-        json(response, scanner.runDrizzleCheck())
+        // `npx=1` is the page saying the person agreed to a download; nothing else sets it.
+        json(response, scanner.runDrizzleCheck({ allowNpx: url.searchParams.get('npx') === '1' }))
         return
       }
 

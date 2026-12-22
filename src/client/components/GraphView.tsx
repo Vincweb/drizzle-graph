@@ -1,12 +1,13 @@
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
+import { foldersInCheck } from '../../shared/check'
 import { unfolded, type GraphItem } from '../../shared/fold'
 import type { MigrationRow } from '../../shared/types'
 import { useCheck, useGraph, useRescan } from '../queries'
-import { setParams, useRoute } from '../router'
+import { setParams, useRoute, withParams } from '../router'
 import { CheckPanel } from './CheckPanel'
 import { GraphLanes } from './GraphLanes'
 import { Header } from './Header'
-import { MigrationDetails } from './MigrationDetails'
+import { MigrationDetails, MigrationToolbar } from './MigrationDetails'
 import { FoldedRunRow, MigrationListRow } from './MigrationListRow'
 import { SidePanel } from './SidePanel'
 import { StatusStrip } from './StatusStrip'
@@ -92,7 +93,27 @@ export const GraphView = ({ dir }: { dir: string }) => {
 
   const selectedRow = rows.find((row) => row.folder === selected)
   const panelOpen = checkOpen || selected !== null
-  const isDimmed = (folder: string) => term.length > 0 && !matched.has(folder)
+
+  // While its panel is open, a check that names migrations takes the graph over from the filter:
+  // the ones it is about stay lit, the rest step back.
+  const involved = useMemo(
+    () =>
+      new Set(
+        checkOpen && !check.isPending
+          ? foldersInCheck(
+              check.data,
+              rows.map((row) => row.folder),
+            )
+          : [],
+      ),
+    [checkOpen, check.isPending, check.data, rows],
+  )
+  const isDimmed = (folder: string) =>
+    involved.size > 0 ? !involved.has(folder) : term.length > 0 && !matched.has(folder)
+
+  // The migrations either side of the open one, phantoms left out: they have nothing to show.
+  const real = rows.filter((row) => !row.phantom).map((row) => row.folder)
+  const position = selected === null ? -1 : real.indexOf(selected)
 
   const reveal = (key: string) => {
     setCursor(key)
@@ -124,7 +145,7 @@ export const GraphView = ({ dir }: { dir: string }) => {
   const runCheck = () => {
     setSelected(null)
     setCheckOpen(true)
-    check.mutate()
+    check.mutate({})
   }
 
   const step = (delta: 1 | -1) => {
@@ -269,7 +290,11 @@ export const GraphView = ({ dir }: { dir: string }) => {
                         dimmed={isDimmed(item.row.folder)}
                         panelOpen={panelOpen}
                         joins={item.row.parentFolders.map((folder) => nameOf.get(folder) ?? folder)}
-                        flag={flags.get(item.row.folder)}
+                        flag={
+                          involved.has(item.row.folder)
+                            ? 'Named by drizzle-kit check'
+                            : flags.get(item.row.folder)
+                        }
                         onSelect={open}
                       />
                     ),
@@ -294,13 +319,31 @@ export const GraphView = ({ dir }: { dir: string }) => {
 
         {panelOpen && (
           <SidePanel
-            title={checkOpen ? 'drizzle-kit check' : (selected ?? '')}
+            title={checkOpen ? 'Check' : selectedRow?.phantom ? 'Unknown parent' : (selected ?? '')}
+            toolbar={
+              !checkOpen &&
+              selected !== null && (
+                <MigrationToolbar
+                  newer={position > 0 ? real[position - 1] : undefined}
+                  older={position === -1 ? undefined : real[position + 1]}
+                  onOpen={open}
+                  link={() => `${window.location.origin}${withParams({ m: selected })}`}
+                />
+              )
+            }
             onClose={closePanel}
           >
             {checkOpen ? (
-              <CheckPanel payload={check.data} pending={check.isPending} error={check.error} />
+              <CheckPanel
+                payload={check.data}
+                pending={check.isPending}
+                error={check.error}
+                graph={graph.data}
+                onJump={reveal}
+                onRunWithNpx={() => check.mutate({ npx: true })}
+              />
             ) : selectedRow && graph.data ? (
-              <MigrationDetails row={selectedRow} graph={graph.data} dir={dir} />
+              <MigrationDetails row={selectedRow} graph={graph.data} dir={dir} onOpen={open} />
             ) : graph.isPending ? (
               <p className="my-4 text-muted italic">Reading the migrations folder…</p>
             ) : (

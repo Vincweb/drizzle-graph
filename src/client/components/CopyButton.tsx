@@ -7,7 +7,8 @@ export const CopyButton = ({
   label = 'Copy',
   className,
 }: {
-  text: string
+  /** What to copy, or how to work it out at the moment of the click. */
+  text: string | (() => string)
   label?: string
   className?: string
 }) => {
@@ -31,7 +32,7 @@ export const CopyButton = ({
         event.stopPropagation()
         // Refused outside a secure context, and on a page that lost focus: say so rather than
         // leave the clipboard holding something else.
-        navigator.clipboard.writeText(text).then(
+        navigator.clipboard.writeText(typeof text === 'function' ? text() : text).then(
           () => setState('copied'),
           () => setState('failed'),
         )

@@ -99,6 +99,16 @@ const browse = async (path: string) => {
   return { status: response.status, payload: (await response.json()) as BrowsePayload }
 }
 
+test('a check downloads nothing unless the page says the person agreed', async () => {
+  // The copy sits in a temp folder with no node_modules above it: there is no drizzle-kit to run.
+  const lonely = copyOf('single-head')
+  const answer = await fetch(`${origin}/api/check?dir=${encodeURIComponent(lonely)}`)
+  assert.equal(answer.status, 200)
+  const body = (await answer.json()) as { needsNpx?: boolean; runner: unknown }
+  assert.equal(body.needsNpx, true)
+  assert.equal(body.runner, null)
+})
+
 test('the path field is completed from directory listings, node_modules left out', async () => {
   const root = await browse('')
   assert.equal(root.status, 200)
