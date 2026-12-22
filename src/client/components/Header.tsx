@@ -12,6 +12,12 @@ type Props = {
   dir: string
   filter: string
   onFilter: (value: string) => void
+  /** How many migrations the filter matches, or null when nothing is being filtered. */
+  matches: number | null
+  /** Enter in the field: go to the next match, or the previous one with shift. */
+  onNextMatch: (step: 1 | -1) => void
+  /** Changes each time the page asks for the filter field: the `/` key. */
+  focusRequest: number
   onCheck: () => void
   onRescan: () => void
   checking: boolean
@@ -19,7 +25,7 @@ type Props = {
 }
 
 const BUTTON =
-  'cursor-pointer rounded-[7px] border border-line bg-bg px-[11px] py-1.5 text-text ' +
+  'flex-none cursor-pointer rounded-[7px] border border-line bg-bg px-[11px] py-1.5 text-text ' +
   'hover:border-accent hover:text-accent disabled:cursor-default disabled:opacity-50'
 
 const SearchIcon = () => (
@@ -37,11 +43,16 @@ const SearchIcon = () => (
   </svg>
 )
 
+const PLACEHOLDER = 'Filter by name, table, sha…'
+
 export const Header = ({
   graph,
   dir,
   filter,
   onFilter,
+  matches,
+  onNextMatch,
+  focusRequest,
   onCheck,
   onRescan,
   checking,
@@ -49,46 +60,75 @@ export const Header = ({
 }: Props) => {
   /** On a narrow screen the field is behind the magnifier, and opens in a row of its own. */
   const [searching, setSearching] = useState(false)
-  const field = useRef<HTMLInputElement>(null)
+  const narrowField = useRef<HTMLInputElement>(null)
+  const wideField = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    if (searching) field.current?.focus()
+    if (searching) narrowField.current?.focus()
   }, [searching])
+
+  useEffect(() => {
+    if (focusRequest === 0) return
+    // The wide field is only laid out from `md` up; below that the magnifier's row is the field.
+    const wide = wideField.current
+    if (wide && wide.offsetParent !== null) {
+      wide.focus()
+      wide.select()
+    } else setSearching(true)
+  }, [focusRequest])
 
   const migrations = graph?.rows.filter((row) => !row.phantom).length ?? 0
   const merges = graph?.rows.filter((row) => row.isMerge).length ?? 0
   const heads = graph?.heads.length ?? 0
 
+  const onFieldKey = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Enter') return
+    event.preventDefault()
+    onNextMatch(event.shiftKey ? -1 : 1)
+  }
+
+  const count = matches !== null && (
+    <span
+      className={cx('flex-none text-xs tabular-nums', matches === 0 ? 'text-text' : 'text-muted')}
+      aria-live="polite"
+    >
+      {matches === 0 ? 'no match' : `${matches} of ${migrations}`}
+    </span>
+  )
+
   return (
     <>
-      <header className="flex min-w-0 flex-none flex-wrap items-center gap-3 border-b border-line bg-panel px-5 py-3.5">
+      <header className="flex min-w-0 flex-none items-center gap-2.5 border-b border-line bg-panel px-3 py-3 sm:gap-3 sm:px-5 sm:py-3.5">
         {/* The folder path below is hidden on a narrow screen, so the name is the way back to
             the picker there. */}
         <Link
           to={WELCOME_PATH}
           title="Open another folder"
-          className="flex items-center gap-2 text-text no-underline hover:text-accent"
+          className="flex flex-none items-center gap-2 text-text no-underline hover:text-accent"
         >
           <Logo className="h-3.5" />
           <h1 className="m-0 text-[15px] font-semibold">drizzle-graph</h1>
         </Link>
 
-        <div className="hidden gap-3.5 text-muted tabular-nums sm:flex">
+        <div className="hidden min-w-0 items-center gap-3.5 text-muted tabular-nums sm:flex">
           <Link
             to={WELCOME_PATH}
             title="Open another folder"
-            className="max-w-[40vw] truncate font-mono text-text no-underline hover:text-accent"
+            className="min-w-0 truncate font-mono text-text no-underline hover:text-accent"
           >
             {graph?.repoPath ?? dir}
           </Link>
-          <span>
+          <span className="hidden flex-none lg:inline">
             <b className="font-semibold text-text">{migrations}</b> migrations
           </span>
-          <span>
-            <b className="font-semibold text-text">{heads}</b> {heads === 1 ? 'head' : 'heads'}
+          <span className="flex-none">
+            <b className={cx('font-semibold', heads > 1 ? 'text-[#ea580c]' : 'text-text')}>
+              {heads}
+            </b>{' '}
+            {heads === 1 ? 'head' : 'heads'}
           </span>
-          <span>
-            <b className="font-semibold text-text">{merges}</b> merges
+          <span className="hidden flex-none lg:inline">
+            <b className="font-semibold text-text">{merges}</b> {merges === 1 ? 'merge' : 'merges'}
           </span>
         </div>
 
@@ -104,17 +144,29 @@ export const Header = ({
         >
           <SearchIcon />
         </button>
-        <input
-          type="search"
-          value={filter}
-          onChange={(event) => onFilter(event.target.value)}
-          placeholder="Filter by name, table, sha…"
-          className="hidden min-w-0 rounded-[7px] border border-line bg-bg px-2.5 py-1.5 text-text md:block md:min-w-[220px]"
-        />
+        <span className="hidden min-w-0 items-center gap-2 md:flex">
+          {count}
+          <input
+            ref={wideField}
+            type="search"
+            value={filter}
+            onChange={(event) => onFilter(event.target.value)}
+            onKeyDown={onFieldKey}
+            placeholder={PLACEHOLDER}
+            aria-label="Filter the migrations"
+            className="w-[220px] min-w-0 rounded-[7px] border border-line bg-bg px-2.5 py-1.5 text-text"
+          />
+        </span>
 
-        <button type="button" className={BUTTON} onClick={onCheck} disabled={checking}>
-          <span className="md:hidden">check</span>
-          <span className="hidden md:inline">Run drizzle-kit check</span>
+        <button
+          type="button"
+          className={BUTTON}
+          onClick={onCheck}
+          disabled={checking}
+          title="Run drizzle-kit check (c)"
+        >
+          <span className="lg:hidden">check</span>
+          <span className="hidden lg:inline">Run drizzle-kit check</span>
         </button>
         {/* The spinner sits over the label rather than beside it, so the button keeps its width. */}
         <button
@@ -133,9 +185,9 @@ export const Header = ({
       </header>
 
       {searching && (
-        <div className="flex min-w-0 flex-none items-center gap-2 border-b border-line bg-panel px-5 py-2 md:hidden">
+        <div className="flex min-w-0 flex-none items-center gap-2 border-b border-line bg-panel px-3 py-2 sm:px-5 md:hidden">
           <input
-            ref={field}
+            ref={narrowField}
             type="search"
             value={filter}
             onChange={(event) => onFilter(event.target.value)}
@@ -143,17 +195,19 @@ export const Header = ({
               if (event.key === 'Escape') {
                 onFilter('')
                 setSearching(false)
-              }
+              } else onFieldKey(event)
             }}
             // A filter left on with its field hidden would dim rows for no visible reason,
             // so closing it clears it — and an empty one closes itself on the way out.
             onBlur={() => {
               if (!filter) setSearching(false)
             }}
-            placeholder="Filter by name, table, sha…"
+            placeholder={PLACEHOLDER}
+            aria-label="Filter the migrations"
             // WebKit's own clear button would sit right next to the one that also closes the row.
             className="min-w-0 flex-1 rounded-[7px] border border-line bg-bg px-2.5 py-1.5 text-text [&::-webkit-search-cancel-button]:appearance-none"
           />
+          {count}
           <button
             type="button"
             aria-label="Close the filter"

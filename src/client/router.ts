@@ -6,6 +6,10 @@ export type Route = {
   view: 'welcome' | 'graph'
   /** The folder the URL carries, empty on the picker and on a `/graph` without one. */
   dir: string
+  /** The migration open in the side panel (`m=`), or empty. */
+  migration: string
+  /** What the list is filtered by (`q=`), or empty. */
+  filter: string
 }
 
 const parse = (): Route => {
@@ -15,6 +19,8 @@ const parse = (): Route => {
   return {
     view: pathname === GRAPH_PATH ? 'graph' : 'welcome',
     dir: url.searchParams.get('dir') ?? '',
+    migration: url.searchParams.get('m') ?? '',
+    filter: url.searchParams.get('q') ?? '',
   }
 }
 
@@ -48,3 +54,20 @@ export const navigate = (to: string, { replace = false }: { replace?: boolean } 
   else window.history.pushState(null, '', to)
   publish()
 }
+
+/** The current URL with these query parameters set, or removed when given empty. */
+export const withParams = (params: Record<string, string | null>) => {
+  const url = new URL(window.location.href)
+  for (const [key, value] of Object.entries(params))
+    if (value) url.searchParams.set(key, value)
+    else url.searchParams.delete(key)
+  // A path reads better with its slashes than with their escapes, as `dirQuery` leaves them.
+  return `${url.pathname}${url.search.replace(/%2F/g, '/')}`
+}
+
+/**
+ * What is open and what is filtered live in the URL, so a link carries them. They are set in
+ * place: walking down a list with the keyboard must not leave forty entries behind the back button.
+ */
+export const setParams = (params: Record<string, string | null>) =>
+  navigate(withParams(params), { replace: true })

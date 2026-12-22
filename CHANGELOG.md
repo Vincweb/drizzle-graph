@@ -27,6 +27,17 @@
   branch off it or a merge into it. A branch drawn before the trunk has reached its parent keeps a
   lane of its own down to that parent, instead of running into whatever sat above it. Rows carry
   `onTrunk`.
+- One status strip replaces the stack of banners. It names the open heads — click one to go to
+  it — and copies the command that collapses them; `Details` opens the explanation, the command
+  for when drizzle-kit refuses, and the warnings, each a link to its migration.
+- The keyboard works: `↑` `↓` (or `j` `k`) move, `↵` opens, `/` filters, `h` goes to the next
+  head, `c` runs the check, `esc` closes. The keys are listed under the list.
+- The filter says how many migrations it matches, `↵` goes to the next one, and the lanes dim
+  with their rows. It matches the author too.
+- The open migration and the filter are in the URL (`&m=`, `&q=`): a link to one migration opens
+  on it.
+- The name column is wider and shows the full folder name on hover. A fork point is tagged
+  `fork`, and a merge says which branches it joins.
 
 ### The guard
 

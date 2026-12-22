@@ -4,6 +4,7 @@ export const ROW_HEIGHT = 38
 const LANE_WIDTH = 16
 const PADDING = 14
 
+/** Lane 0 is the trunk's, so the first colour is the main line's on every graph. */
 const LANE_COLORS = [
   '#3b82f6',
   '#f97316',
