@@ -9,6 +9,7 @@ export const USAGE = `drizzle-graph — browse and guard a Drizzle migration gra
 Usage
   drizzle-graph [folder] [options]          serve the page and open it
   drizzle-graph check [folder] [options]    guard: fail when the graph has more than one head
+  drizzle-graph log [folder] [options]      print the graph in the terminal
 
 The folder is the migrations folder. Left out, it is the \`out\` of the drizzle.config.* in the
 working directory, then ./${DEFAULT_DIR}. --dir <path> names it too.
@@ -22,7 +23,13 @@ Guarding
       --allow-empty   pass on a folder that holds no migration yet
       --strict        fail on warnings too: a parent no folder declares, a missing
                       migration.sql, a folder that sorts before its parent
+      --base <ref>    tell the heads already on a git ref (origin/main) from the ones this
+                      branch adds
   -c, --check         the same as the check command
+
+Printing
+      --all           every migration on a line of its own, long linear runs included
+      --json          one JSON document on stdout instead of text (check and log)
 
   -d, --dir <path>    migrations folder
   -h, --help          show this message
@@ -38,6 +45,8 @@ Examples
   drizzle-graph                        serve the folder it finds, or offer what is around
   drizzle-graph packages/db/drizzle
   drizzle-graph check                  use it as a CI guard
+  drizzle-graph check --base origin/main
+  drizzle-graph log --all
 `
 
 const OPTIONS = {
@@ -48,11 +57,14 @@ const OPTIONS = {
   'no-open': { type: 'boolean' },
   'allow-empty': { type: 'boolean' },
   strict: { type: 'boolean' },
+  base: { type: 'string' },
+  json: { type: 'boolean' },
+  all: { type: 'boolean' },
   help: { type: 'boolean', short: 'h' },
   version: { type: 'boolean', short: 'v' },
 } as const
 
-const COMMANDS = ['check'] as const
+export const COMMANDS = ['check', 'log'] as const
 type Command = 'serve' | (typeof COMMANDS)[number]
 
 export type Invocation =
@@ -71,6 +83,10 @@ export type Invocation =
       open: boolean
       allowEmpty: boolean
       strict: boolean
+      /** A git ref to tell the heads apart by. */
+      base: string | undefined
+      json: boolean
+      all: boolean
     }
 
 /** How many edits turn one word into the other, for "did you mean". */
@@ -155,13 +171,44 @@ export const parseCli = (argv: string[]): Invocation => {
       message: `the folder is named twice: ${folders[0]} and --dir ${values.dir}`,
     }
 
+  const command = named ?? (values.check ? 'check' : 'serve')
+  if (named === 'log' && values.check)
+    return { kind: 'error', message: 'log and --check are two commands: pick one' }
+
+  // An option that does nothing where it is typed is refused, like one that does not exist.
+  const misplaced = (
+    [
+      ['base', ['check', 'log']],
+      ['json', ['check', 'log']],
+      ['all', ['log']],
+      ['allow-empty', ['check']],
+      ['strict', ['check']],
+      ['port', ['serve']],
+      ['host', ['serve']],
+      ['no-open', ['serve']],
+    ] as const
+  ).find(([option, where]) => values[option] !== undefined && !where.some((it) => it === command))
+  if (misplaced) {
+    const [option, where] = misplaced
+    return {
+      kind: 'error',
+      message:
+        command === 'serve'
+          ? `--${option} does nothing when serving the page`
+          : `--${option} does nothing with ${command}`,
+      hint: `It goes with ${where.map((it) => (it === 'serve' ? 'serving the page' : `drizzle-graph ${it}`)).join(' and ')}.`,
+    }
+  }
+  if (values.base?.startsWith('-'))
+    return { kind: 'error', message: `--base takes a git ref, got ${values.base}` }
+
   const port = Number(values.port ?? DEFAULT_PORT)
   if (!Number.isInteger(port) || port < 1 || port > 65535)
     return { kind: 'error', message: `invalid port: ${values.port}` }
 
   return {
     kind: 'run',
-    command: named ?? (values.check ? 'check' : 'serve'),
+    command,
     dir: values.dir ?? folders[0],
     port,
     strictPort: values.port !== undefined,
@@ -169,5 +216,8 @@ export const parseCli = (argv: string[]): Invocation => {
     open: !values['no-open'],
     allowEmpty: values['allow-empty'] ?? false,
     strict: values.strict ?? false,
+    base: values.base,
+    json: values.json ?? false,
+    all: values.all ?? false,
   }
 }

@@ -63,3 +63,15 @@ export const writeMigrations = (migrations: [folder: string, parents: string[]][
   }
   return dir
 }
+
+/** A linear chain of `count` migrations after `parent`, as entries for `writeMigrations`. */
+export const chain = (
+  prefix: string,
+  count: number,
+  parent: string | null,
+): [folder: string, parents: string[]][] =>
+  Array.from({ length: count }, (_, index) => {
+    const folder = `${prefix}${String(index + 1).padStart(2, '0')}`
+    const before = index === 0 ? parent : `${prefix}${String(index).padStart(2, '0')}`
+    return [folder, before ? [before] : []]
+  })

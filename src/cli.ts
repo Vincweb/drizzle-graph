@@ -2,9 +2,10 @@
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { closest, DEFAULT_DIR, parseCli, USAGE } from './server/args'
+import { closest, COMMANDS, DEFAULT_DIR, parseCli, USAGE } from './server/args'
 import { checkMigrationHeads, EXIT } from './server/check'
 import { configuredOut } from './server/discover'
+import { logMigrationGraph } from './server/log'
 import { serveMigrationGraph } from './server/server'
 
 const readVersion = () => {
@@ -49,12 +50,22 @@ export const run = (argv = process.argv.slice(2)): number | null => {
       migrationsDir,
       allowEmpty: invocation.allowEmpty,
       strict: invocation.strict,
+      base: invocation.base,
+      json: invocation.json,
+    })
+
+  if (command === 'log')
+    return logMigrationGraph({
+      migrationsDir,
+      all: invocation.all,
+      base: invocation.base,
+      json: invocation.json,
     })
 
   const exists = fs.existsSync(migrationsDir)
   // A folder named on the command line has to be there — a typo is an error, not a welcome screen.
   if (asked !== undefined && !exists) {
-    const command = closest(asked, ['check'])
+    const command = closest(asked, COMMANDS)
     console.error(`✗ no such folder: ${migrationsDir}`)
     console.error(
       command

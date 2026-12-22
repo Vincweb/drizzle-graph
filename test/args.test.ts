@@ -66,6 +66,24 @@ test('two folders, or one named twice, are refused', () => {
   assert.match(refused('drizzle', '--dir', 'other').message, /named twice/)
 })
 
+test('log is a command, with its own options', () => {
+  const invocation = run('log', 'drizzle', '--all', '--base', 'origin/main', '--json')
+  assert.equal(invocation.command, 'log')
+  assert.equal(invocation.all, true)
+  assert.equal(invocation.base, 'origin/main')
+  assert.equal(invocation.json, true)
+  assert.equal(run('check', '--base=origin/main').base, 'origin/main')
+})
+
+test('an option that does nothing where it is typed is refused too', () => {
+  assert.match(refused('log', '--strict').message, /--strict does nothing with log/)
+  assert.match(refused('check', '--all').hint ?? '', /drizzle-graph log/)
+  assert.match(refused('--json').message, /--json does nothing when serving the page/)
+  assert.match(refused('check', '--port', '4000').hint ?? '', /serving the page/)
+  assert.match(refused('log', '--check').message, /pick one/)
+  assert.match(refused('check', '--base=--upload-pack').message, /--base takes a git ref/)
+})
+
 const CLI = fileURLToPath(new URL('../src/cli.ts', import.meta.url))
 
 /** The CLI itself, from source, the way a CI job would start it. */

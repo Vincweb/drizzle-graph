@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### The terminal
+
+- `drizzle-graph check` draws the fork it found, from the open heads down to the migration they
+  parted at, then the two commands to run: the one that collapses them and the one for when
+  drizzle-kit refuses.
+- `drizzle-graph check --base <ref>` says which heads are already on that git ref and which this
+  branch adds. A ref git cannot read — a shallow checkout — is a warning, and never changes the
+  verdict.
+- `drizzle-graph log` prints the graph, `git log --graph` style, with the summary of each
+  migration. Long linear runs fold into one line on a large graph; `--all` opens them.
+- `--json` prints the verdict (`check`) or the graph (`log`) as one JSON document on stdout.
+- Under GitHub Actions the guard also prints `::error` and `::warning` annotations, each pinned
+  to the `snapshot.json` it is about.
+- Colour only where a person reads it: a terminal, never a pipe, and never under `NO_COLOR`.
+- An option that does nothing where it is typed — `--strict` with `log`, `--json` when serving —
+  is refused like one that does not exist.
+- `logMigrationGraph()` and `guardReport()` are exported.
+
 ### The graph
 
 - The trunk keeps lane 0. It is the longest chain from a head down to a first migration, and it

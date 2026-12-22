@@ -385,6 +385,25 @@ export const createScanner = ({ migrationsDir }: { migrationsDir: string }) => {
 
   const readRepoPath = () => `${git(['rev-parse', '--show-prefix']).trim()}${dirName}`
 
+  /**
+   * The migration folders a git ref holds — `origin/main`, say — or null when git cannot read the
+   * ref: not fetched, mistyped, or not a repository at all.
+   */
+  const foldersAt = (ref: string) => {
+    // A ref is handed to git as an argument, so it must not be able to pass for an option.
+    if (!ref || ref.startsWith('-')) return null
+    const { code, stdout } = run(
+      'git',
+      ['ls-tree', '-d', '-z', '--name-only', ref, '--', `${dirName}/`],
+      cwd,
+    )
+    if (code !== 0) return null
+    return stdout
+      .split('\u0000')
+      .map((entry) => entry.split('/').pop() ?? '')
+      .filter(Boolean)
+  }
+
   const readGitHistory = () => {
     const log = git([
       'log',
@@ -610,5 +629,12 @@ export const createScanner = ({ migrationsDir }: { migrationsDir: string }) => {
     }
   }
 
-  return { migrationsDir: root, buildGraph, readMigrationSql, runDrizzleCheck }
+  return {
+    migrationsDir: root,
+    buildGraph,
+    readMigrationSql,
+    runDrizzleCheck,
+    foldersAt,
+    repoPath: readRepoPath,
+  }
 }
