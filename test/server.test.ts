@@ -23,6 +23,7 @@ const origin = await originOf(server)
 
 after(() => {
   server.close()
+  server.closeAllConnections()
 })
 
 const graphIn = (dir: string) => fetch(`${origin}/api/graph?dir=${encodeURIComponent(dir)}`)
@@ -107,6 +108,76 @@ test('a check downloads nothing unless the page says the person agreed', async (
   const body = (await answer.json()) as { needsNpx?: boolean; runner: unknown }
   assert.equal(body.needsNpx, true)
   assert.equal(body.runner, null)
+})
+
+/** Opens the event stream of a folder and collects what it sends until told to stop. */
+const watch = async (dir: string) => {
+  const abort = new AbortController()
+  const answer = await fetch(`${origin}/api/events?dir=${encodeURIComponent(dir)}`, {
+    signal: abort.signal,
+  })
+  let received = ''
+  const reading = (async () => {
+    const reader = answer.body?.getReader()
+    const decoder = new TextDecoder()
+    try {
+      while (reader) {
+        const { done, value } = await reader.read()
+        if (done) break
+        received += decoder.decode(value)
+      }
+    } catch {
+      // Aborted: that is how this stream ends.
+    }
+  })()
+  const until = async (pattern: RegExp, ms = 4000) => {
+    const deadline = Date.now() + ms
+    while (!pattern.test(received) && Date.now() < deadline)
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    return pattern.test(received)
+  }
+  const stop = async () => {
+    abort.abort()
+    await reading
+  }
+  return { answer, until, stop, text: () => received }
+}
+
+test('a page is told when its folder changes, once per burst of writes', async () => {
+  const dir = copyOf('single-head')
+  const stream = await watch(dir)
+  try {
+    assert.equal(stream.answer.status, 200)
+    assert.match(stream.answer.headers.get('content-type') ?? '', /text\/event-stream/)
+    assert.equal(stream.answer.headers.get('access-control-allow-origin'), null)
+    assert.ok(await stream.until(/: watching/), 'the stream opens with a comment')
+
+    // A new migration is a folder and two files: three writes, one event.
+    fs.mkdirSync(`${dir}/20260104000000_next`)
+    fs.writeFileSync(`${dir}/20260104000000_next/snapshot.json`, '{}')
+    fs.writeFileSync(`${dir}/20260104000000_next/migration.sql`, '')
+    assert.ok(await stream.until(/event: change/), 'a change is announced')
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    assert.equal(stream.text().match(/event: change/g)?.length, 1)
+  } finally {
+    await stream.stop()
+  }
+})
+
+test('a folder is not watched for another page, nor a path that holds no migration', async () => {
+  const foreign = await fetch(`${origin}/api/events?dir=legacy/drizzle`, {
+    headers: { 'sec-fetch-site': 'cross-site' },
+  })
+  assert.equal(foreign.status, 403)
+  assert.equal((await fetch(`${origin}/api/events?dir=packages`)).status, 400)
+})
+
+test('the picker is told how many heads each folder has', async () => {
+  const dirs = (await (await fetch(`${origin}/api/dirs`)).json()) as DirsPayload
+  assert.deepEqual(
+    dirs.candidates.map((candidate) => candidate.heads),
+    [1, 1],
+  )
 })
 
 test('the path field is completed from directory listings, node_modules left out', async () => {

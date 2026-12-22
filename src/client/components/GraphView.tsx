@@ -1,8 +1,8 @@
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { foldersInCheck } from '../../shared/check'
-import { unfolded, type GraphItem } from '../../shared/fold'
+import { FOLD_ABOVE, foldLinearRuns, unfolded, type GraphItem } from '../../shared/fold'
 import type { MigrationRow } from '../../shared/types'
-import { useCheck, useGraph, useRescan } from '../queries'
+import { useCheck, useGraph, useRescan, useWatch } from '../queries'
 import { setParams, useRoute, withParams } from '../router'
 import { CheckPanel } from './CheckPanel'
 import { GraphLanes } from './GraphLanes'
@@ -54,6 +54,7 @@ export const GraphView = ({ dir }: { dir: string }) => {
   const graph = useGraph(dir)
   const { rescan, busy: rescanning } = useRescan()
   const check = useCheck(dir)
+  const watching = useWatch(dir)
 
   // What is open and what is filtered start from the URL, so a link to one migration opens it.
   const [selected, setSelected] = useState<string | null>(() => route.migration || null)
@@ -61,6 +62,10 @@ export const GraphView = ({ dir }: { dir: string }) => {
   const [filter, setFilter] = useState(() => route.filter)
   const [checkOpen, setCheckOpen] = useState(false)
   const [focusRequest, setFocusRequest] = useState(0)
+  // Long linear runs fold on a large graph. `opened` holds the migrations brought back out of
+  // one, by hand or by going to them; `foldRuns` is the switch for the lot.
+  const [foldRuns, setFoldRuns] = useState(true)
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set())
 
   // …and are written back to it a moment later, in place. Not on every keystroke: Safari refuses
   // more than a hundred history writes in thirty seconds, and an arrow key held down gets there.
@@ -76,7 +81,6 @@ export const GraphView = ({ dir }: { dir: string }) => {
   }, [selected, filter])
 
   const rows = useMemo(() => graph.data?.rows ?? [], [graph.data])
-  const items = useMemo(() => unfolded(rows), [rows])
   const term = filter.trim().toLowerCase()
   const matching = useMemo(
     () => (term ? rows.filter((row) => matches(row, term)) : []),
@@ -111,11 +115,38 @@ export const GraphView = ({ dir }: { dir: string }) => {
   const isDimmed = (folder: string) =>
     involved.size > 0 ? !involved.has(folder) : term.length > 0 && !matched.has(folder)
 
+  // A graph that fits on a screen is shown whole. Past that, what is being looked at never folds:
+  // the open migration, the ones a filter or a check points at, the ones with a warning.
+  const foldable = rows.length > FOLD_ABOVE
+  const items = useMemo(
+    () =>
+      foldable && foldRuns
+        ? foldLinearRuns(rows, {
+            keep: (row) =>
+              row.folder === selected ||
+              opened.has(row.folder) ||
+              matched.has(row.folder) ||
+              involved.has(row.folder) ||
+              flags.has(row.folder),
+          })
+        : unfolded(rows),
+    [rows, foldable, foldRuns, selected, opened, matched, involved, flags],
+  )
+  const folded = items.reduce((sum, item) => sum + (item.kind === 'fold' ? item.rows.length : 0), 0)
+
+  const unfold = (run: MigrationRow[]) => {
+    setOpened((before) => new Set([...before, ...run.map((row) => row.folder)]))
+    const [first] = run
+    if (first) setCursor(first.folder)
+  }
+
   // The migrations either side of the open one, phantoms left out: they have nothing to show.
   const real = rows.filter((row) => !row.phantom).map((row) => row.folder)
   const position = selected === null ? -1 : real.indexOf(selected)
 
   const reveal = (key: string) => {
+    // Going to a migration inside a folded run brings it out.
+    if (!key.startsWith('fold:')) setOpened((before) => new Set([...before, key]))
     setCursor(key)
     // After the render that moves the cursor: the row may not be where it was.
     requestAnimationFrame(() => {
@@ -199,11 +230,14 @@ export const GraphView = ({ dir }: { dir: string }) => {
         event.preventDefault()
         step(-1)
         break
-      case 'Enter':
-        if (onControl || cursor === null || cursor.startsWith('fold:')) return
+      case 'Enter': {
+        if (onControl || cursor === null) return
         event.preventDefault()
-        open(cursor)
+        const run = items.find((item) => item.kind === 'fold' && keyOf(item) === cursor)
+        if (run?.kind === 'fold') unfold(run.rows)
+        else open(cursor)
         break
+      }
       case '/':
         event.preventDefault()
         setFocusRequest((count) => count + 1)
@@ -252,6 +286,7 @@ export const GraphView = ({ dir }: { dir: string }) => {
         onRescan={rescan}
         checking={check.isPending}
         rescanning={rescanning || graph.isFetching}
+        watching={watching}
       />
 
       <StatusStrip graph={graph.data} error={graph.error} onJump={reveal} />
@@ -268,7 +303,7 @@ export const GraphView = ({ dir }: { dir: string }) => {
                   cursor={cursor}
                   isDimmed={isDimmed}
                   onSelect={open}
-                  onUnfold={() => {}}
+                  onUnfold={unfold}
                 />
                 <ol className="m-0 min-w-0 flex-1 list-none p-0">
                   {items.map((item) =>
@@ -277,7 +312,7 @@ export const GraphView = ({ dir }: { dir: string }) => {
                         key={keyOf(item)}
                         rows={item.rows}
                         cursor={cursor === keyOf(item)}
-                        onUnfold={() => {}}
+                        onUnfold={() => unfold(item.rows)}
                       />
                     ) : (
                       <MigrationListRow
@@ -314,6 +349,20 @@ export const GraphView = ({ dir }: { dir: string }) => {
                 {what}
               </span>
             ))}
+            {foldable && (
+              <button
+                type="button"
+                className="ml-auto flex-none cursor-pointer border-0 bg-transparent p-0 text-muted underline decoration-line hover:text-accent"
+                onClick={() => {
+                  setFoldRuns(folded === 0)
+                  setOpened(new Set())
+                }}
+              >
+                {folded > 0
+                  ? `${folded} linear migrations folded · show all`
+                  : 'Fold the linear runs'}
+              </button>
+            )}
           </footer>
         </div>
 

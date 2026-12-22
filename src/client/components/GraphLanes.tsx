@@ -1,4 +1,5 @@
 import type { GraphItem } from '../../shared/fold'
+import type { MigrationRow } from '../../shared/types'
 import { cx } from '../cx'
 import { ROW_HEIGHT, graphWidth, laneColor, laneCurve, laneX } from './lanes'
 
@@ -10,7 +11,7 @@ type Props = {
   /** Rows to draw faded, lines included: the ones a filter or a check is not about. */
   isDimmed: (folder: string) => boolean
   onSelect: (folder: string) => void
-  onUnfold: (folder: string) => void
+  onUnfold: (run: MigrationRow[]) => void
 }
 
 const FADED = 0.18
@@ -117,7 +118,7 @@ export const GraphLanes = ({ items, laneCount, cursor, isDimmed, onSelect, onUnf
               rx={4}
               strokeWidth={1.5}
               stroke={laneColor(item.lane)}
-              onClick={() => onUnfold(first.folder)}
+              onClick={() => onUnfold(item.rows)}
             />
           )
         }

@@ -34,3 +34,19 @@ export const Logo = ({ className }: { className?: string }) => (
     </g>
   </svg>
 )
+
+/**
+ * The mark on a dark chip. Its lime is drawn for a dark ground and all but disappears on a white
+ * one, so it brings its own: the same in both themes, like an app icon.
+ */
+export const LogoMark = ({ large = false }: { large?: boolean }) => (
+  <span
+    className={
+      large
+        ? 'inline-grid size-14 place-items-center rounded-2xl bg-[#111318]'
+        : 'inline-grid size-7 flex-none place-items-center rounded-lg bg-[#111318]'
+    }
+  >
+    <Logo className={large ? 'h-5' : 'h-2.5'} />
+  </span>
+)

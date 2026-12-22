@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
-import { countMigrations, discoverMigrationDirs, isMigrationDir } from '../src/server/discover'
+import fs from 'node:fs'
+import {
+  countHeads,
+  countMigrations,
+  discoverMigrationDirs,
+  isMigrationDir,
+} from '../src/server/discover'
+import { copyOf, fixture } from './helpers/folders'
 
 const fixtures = fileURLToPath(new URL('fixtures', import.meta.url))
 const root = `${fixtures}/discover`
@@ -44,4 +51,15 @@ test('only a folder that holds migrations can be served', () => {
     false,
     'nor a file',
   )
+})
+
+test('heads are counted from the snapshots alone, and an unreadable one counts as unknown', () => {
+  assert.equal(countHeads(fixture('single-head')), 1)
+  assert.equal(countHeads(fixture('two-heads')), 2)
+  assert.equal(countHeads(fixture('drizzle-kit-rc6')), 1)
+
+  const broken = copyOf('two-heads', (copy) =>
+    fs.writeFileSync(`${copy}/20260101000000_init/snapshot.json`, '<<<<<<< HEAD'),
+  )
+  assert.equal(countHeads(broken), null)
 })

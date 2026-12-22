@@ -404,6 +404,17 @@ export const createScanner = ({ migrationsDir }: { migrationsDir: string }) => {
   const readRepoPath = () => `${git(['rev-parse', '--show-prefix']).trim()}${dirName}`
 
   /**
+   * The file git appends to on every commit, checkout and merge, or null outside a repository. A
+   * migration going from "uncommitted" to a sha changes nothing in the folder itself; this does.
+   */
+  const gitActivityLog = () => {
+    const gitDir = git(['rev-parse', '--absolute-git-dir']).trim()
+    if (!gitDir) return null
+    const log = path.join(gitDir, 'logs', 'HEAD')
+    return fs.existsSync(log) ? log : null
+  }
+
+  /**
    * The migration folders a git ref holds — `origin/main`, say — or null when git cannot read the
    * ref: not fetched, mistyped, or not a repository at all.
    */
@@ -673,5 +684,6 @@ export const createScanner = ({ migrationsDir }: { migrationsDir: string }) => {
     runDrizzleCheck,
     foldersAt,
     repoPath: readRepoPath,
+    gitActivityLog,
   }
 }

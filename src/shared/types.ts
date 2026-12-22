@@ -153,6 +153,8 @@ export type MigrationDirCandidate = {
    */
   source: 'drizzle.config' | 'disk' | 'default'
   migrations: number
+  /** How many open heads it has, or null when one of its snapshots cannot be read. */
+  heads: number | null
 }
 
 /** One directory offered by the path field's completion. */

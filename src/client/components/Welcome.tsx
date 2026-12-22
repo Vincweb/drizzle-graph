@@ -2,7 +2,7 @@ import { WELCOME_PATH, graphPath } from '../../shared/routes'
 import type { DirsPayload, MigrationDirCandidate } from '../../shared/types'
 import { cx } from '../cx'
 import { Link } from './Link'
-import { Logo } from './Logo'
+import { LogoMark } from './Logo'
 import { PathField } from './PathField'
 import { Spinner } from './Spinner'
 
@@ -35,7 +35,7 @@ export const Welcome = ({ dirs, error, onLookAgain, looking }: Props) => {
     <div className="mx-auto flex min-h-full w-full max-w-[720px] flex-col px-5 py-8 md:py-12">
       <header>
         <Link to={WELCOME_PATH} aria-label="drizzle-graph">
-          <Logo className="h-7 md:h-9" />
+          <LogoMark large />
         </Link>
         <h1 className="mt-4 mb-1 text-xl font-semibold">drizzle-graph</h1>
         <p className="m-0 font-medium">Browse and guard a Drizzle migration graph.</p>
@@ -87,6 +87,18 @@ export const Welcome = ({ dirs, error, onLookAgain, looking }: Props) => {
                 <span className="flex-none rounded-full border border-line bg-code-bg px-[7px] py-px text-[11px] text-muted">
                   {SOURCE[candidate.source]}
                 </span>
+                {/* Said before the folder is opened: which of these needs looking at. */}
+                {candidate.heads === null ? (
+                  <span className="flex-none rounded-full border border-warn-line bg-warn-bg px-[7px] py-px text-[11px] text-text">
+                    unreadable snapshot
+                  </span>
+                ) : (
+                  candidate.heads > 1 && (
+                    <span className="flex-none rounded-full border border-warn-line bg-warn-bg px-[7px] py-px text-[11px] text-text">
+                      {candidate.heads} open heads
+                    </span>
+                  )
+                )}
                 <span className="flex-none text-muted tabular-nums">
                   {candidate.migrations} {candidate.migrations === 1 ? 'migration' : 'migrations'}
                 </span>

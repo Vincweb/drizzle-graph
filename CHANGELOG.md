@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Comfort
+
+- **The page follows the folder.** The server watches it (`GET /api/events?dir=`, a stream of
+  `change` events), so a generated migration, a commit or a checkout shows up without a click.
+  The button reads `Watching the folder`; where watching is not possible it is `Rescan` again.
+- Long linear runs fold into one line on a graph of more than two dozen migrations. Whatever is
+  open, matched by the filter, named by a check or warned about never folds.
+- The picker flags a folder with more than one open head, or with a snapshot it cannot read.
+  Candidates carry `heads`.
+- The header stays on one line on a narrow screen, and the mark sits on a dark chip, so it no
+  longer disappears on the light theme.
+- Ctrl-C ends open event streams instead of waiting on them.
+
 ### A migration, and the check
 
 - The panel of a migration shows its parents and children as buttons that open them, steps to the

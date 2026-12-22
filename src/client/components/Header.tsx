@@ -3,7 +3,7 @@ import { WELCOME_PATH } from '../../shared/routes'
 import type { Graph } from '../../shared/types'
 import { cx } from '../cx'
 import { Link } from './Link'
-import { Logo } from './Logo'
+import { LogoMark } from './Logo'
 import { Spinner } from './Spinner'
 
 type Props = {
@@ -22,6 +22,8 @@ type Props = {
   onRescan: () => void
   checking: boolean
   rescanning: boolean
+  /** True while the server is watching the folder: the graph follows it without being asked. */
+  watching: boolean
 }
 
 const BUTTON =
@@ -57,6 +59,7 @@ export const Header = ({
   onRescan,
   checking,
   rescanning,
+  watching,
 }: Props) => {
   /** On a narrow screen the field is behind the magnifier, and opens in a row of its own. */
   const [searching, setSearching] = useState(false)
@@ -106,7 +109,7 @@ export const Header = ({
           title="Open another folder"
           className="flex flex-none items-center gap-2 text-text no-underline hover:text-accent"
         >
-          <Logo className="h-3.5" />
+          <LogoMark />
           <h1 className="m-0 text-[15px] font-semibold">drizzle-graph</h1>
         </Link>
 
@@ -168,14 +171,31 @@ export const Header = ({
           <span className="lg:hidden">check</span>
           <span className="hidden lg:inline">Run drizzle-kit check</span>
         </button>
-        {/* The spinner sits over the label rather than beside it, so the button keeps its width. */}
+        {/* The spinner sits over the label rather than beside it, so the button keeps its width.
+            Watched, the button says so and still rescans: a graph that follows the disk does not
+            need the click, but nothing is lost by having it. */}
         <button
           type="button"
-          className={cx(BUTTON, 'relative disabled:opacity-100')}
+          className={cx(BUTTON, 'relative disabled:opacity-100', watching && 'text-muted')}
           onClick={onRescan}
           disabled={rescanning}
+          title={
+            watching
+              ? 'The folder is watched: the graph follows it. Click to read it again now.'
+              : 'Read the folder again'
+          }
         >
-          <span className={rescanning ? 'invisible' : undefined}>Rescan</span>
+          <span className={cx('flex items-center gap-1.5', rescanning && 'invisible')}>
+            {watching ? (
+              <>
+                <span className="size-1.5 flex-none rounded-full bg-[#22c55e]" aria-hidden="true" />
+                <span className="lg:hidden">Watching</span>
+                <span className="hidden lg:inline">Watching the folder</span>
+              </>
+            ) : (
+              'Rescan'
+            )}
+          </span>
           {rescanning && (
             <span className="absolute inset-0 grid place-items-center">
               <Spinner />

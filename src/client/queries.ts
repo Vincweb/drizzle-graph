@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { dirQuery } from '../shared/routes'
 import { fetchBrowse, fetchCheck, fetchDirs, fetchGraph, fetchMigration } from './api'
 
 /**
@@ -94,4 +95,29 @@ export const useLookAgain = () => {
   )
 
   return { lookAgain, busy }
+}
+
+/**
+ * Follows the folder: the server says when something in it changed, and what was read from it is
+ * read again. `live` is false until the stream is open, and again for good if the server cannot
+ * watch — an older one, a folder that went away — which is when the Rescan button earns its place.
+ */
+export const useWatch = (dir: string) => {
+  const client = useQueryClient()
+  const [live, setLive] = useState(false)
+
+  useEffect(() => {
+    if (typeof EventSource === 'undefined') return
+    const source = new EventSource(`/api/events${dirQuery(dir)}`)
+    source.onopen = () => setLive(true)
+    // The browser reconnects on its own after a dropped line; a refusal closes it for good.
+    source.onerror = () => setLive(false)
+    source.addEventListener('change', () => {
+      void client.invalidateQueries({ queryKey: ['graph', dir] })
+      void client.invalidateQueries({ queryKey: ['migration', dir] })
+    })
+    return () => source.close()
+  }, [client, dir])
+
+  return live
 }
