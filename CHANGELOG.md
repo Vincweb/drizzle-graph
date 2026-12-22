@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### The welcome page
+
+- **`/` presents the tool, not just a list of folders.** A headline and what it is for, then an
+  example graph drawn through the real lanes component, with the strip a forked graph gets and
+  the verdict the guard prints for it.
+- The folder picker is still the first thing on the page, beside that example: nothing about
+  finding and opening a folder changed.
+- Under it: the two situations nothing else in the toolchain shows (a fork that stays green, a
+  parent no folder declares), then the three commands — the page with its keyboard, `check` and
+  `log` with their real output, and a CI step to copy.
+- The page fetches nothing from outside the server, and says who makes it: a community project,
+  not affiliated with the Drizzle Team.
+
 ### Comfort
 
 - **The page follows the folder.** The server watches it (`GET /api/events?dir=`, a stream of

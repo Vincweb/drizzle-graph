@@ -6,8 +6,8 @@ import { useDirs, useLookAgain } from './queries'
 import { navigate, useRoute } from './router'
 
 /**
- * Which screen is on is decided by the URL: `/` is the picker, `/graph?dir=<path>` is one folder's
- * graph. Nothing about it is kept in the server, so a graph can be reloaded, bookmarked, opened in
+ * Which screen is on is decided by the URL: `/` is the welcome page and its folder picker,
+ * `/graph?dir=<path>` is one folder's graph. Nothing about it is kept in the server, so a graph can be reloaded, bookmarked, opened in
  * a second tab next to another folder, or sent to someone with the same checkout.
  */
 export const App = () => {

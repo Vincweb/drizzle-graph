@@ -85,19 +85,27 @@ drizzle-graph --no-open             # print the URL, open nothing
 ```
 
 With no folder named, it is the `out` of the `drizzle.config.*` in the working directory, then
-`./drizzle`; when neither is there, the page opens on a picker.
+`./drizzle`; when neither is there, the page opens on the welcome page and its folder picker.
 
 The page **opens in your default browser** as soon as the server is up, and the URL is printed
 all the same. Nothing opens under `CI`, nor with `--no-open`. Without `--port`, a busy `4600` is no
 reason to stop: a second drizzle-graph — on another checkout, say — takes the next free port and
 says which.
 
-**`/` is a folder picker** holding what it found under the working directory:
-the folders a `drizzle.config.*` declares as its `out`, and the ones that simply look like a
-migrations folder — each with how many migrations it holds, where it came from, and a flag when it
-has more than one open head. Pick one and its
-graph opens at **`/graph?dir=packages/db/drizzle`**; the path in the header takes you back to the
-picker, without restarting anything.
+**`/` is the welcome page.** It says what the tool is for, and the tool draws it: an example graph
+through the same lanes as the real one, the two situations it exists to catch, and its three
+commands with what each one prints. Nothing on it comes from anywhere but the server you started.
+
+<div align="center">
+<img src="docs/media/screenshot-welcome.png" alt="The welcome page: what the tool is for, the folder picker with the folders found and a path field, and an example graph with two open heads drawn through the real lanes" width="960">
+</div>
+
+**The folder picker comes first on it**, holding what it found under the working directory: the
+folders a `drizzle.config.*` declares as its `out`, and the ones that simply look like a migrations
+folder — each with how many migrations it holds, where it came from, and a flag when it has more
+than one open head. Pick one and its graph opens at **`/graph?dir=packages/db/drizzle`**; the name
+and the path in the header take you back to the welcome page, without restarting anything. Started
+on a folder it can find, `drizzle-graph` still opens that folder's graph directly.
 
 The folder is in the URL, not in the server, so a graph can be reloaded, bookmarked, opened in a
 second tab beside another folder, or sent to someone with the same checkout — and ⌘-click on a
@@ -439,6 +447,7 @@ src/server/       args.ts     the options, strictly
                   static.ts   the built client, served from dist/client
                   browser.ts  the URL to print, and the browser it is handed to
 src/client/       the page: App.tsx, router.ts (/ and /graph), queries.ts, components/
+                  components/welcome/  what `/` shows: the picker, the example graph, the pitch
                   public/     favicon, icons and the web manifest
 ```
 

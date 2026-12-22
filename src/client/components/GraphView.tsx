@@ -9,6 +9,7 @@ import { GraphLanes } from './GraphLanes'
 import { Header } from './Header'
 import { MigrationDetails, MigrationToolbar } from './MigrationDetails'
 import { FoldedRunRow, MigrationListRow } from './MigrationListRow'
+import { SHORTCUTS } from './shortcuts'
 import { SidePanel } from './SidePanel'
 import { StatusStrip } from './StatusStrip'
 
@@ -35,15 +36,6 @@ const keyOf = (item: GraphItem) =>
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
   (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
-
-const SHORTCUTS: [keys: string, what: string][] = [
-  ['↑ ↓', 'move'],
-  ['↵', 'open'],
-  ['/', 'filter'],
-  ['h', 'next head'],
-  ['c', 'check'],
-  ['esc', 'close'],
-]
 
 /**
  * One folder's graph. The folder comes from the URL, and this view is mounted per folder — the

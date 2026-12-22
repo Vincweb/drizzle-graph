@@ -5,7 +5,10 @@
  * reloaded, bookmarked and shared, and two tabs can hold two folders at once.
  */
 
-/** The picker: the migrations folders found around here, and a field to name another. */
+/**
+ * The welcome page: what the tool is for, and the picker — the migrations folders found around
+ * here, and a field to name another.
+ */
 export const WELCOME_PATH = '/'
 
 /** One folder's graph. The folder itself comes from `?dir=`. */

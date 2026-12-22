@@ -17,7 +17,8 @@ type Props = {
   onSelect: (folder: string) => void
 }
 
-const TAG = 'ml-[7px] flex-none rounded border px-1.5 py-px text-[10px] tracking-wide uppercase'
+export const TAG =
+  'ml-[7px] flex-none rounded border px-1.5 py-px text-[10px] tracking-wide uppercase'
 const LINK = 'font-mono text-accent hover:underline'
 
 /**
@@ -36,7 +37,7 @@ export const ROW =
   'grid h-[38px] cursor-pointer items-center gap-2.5 rounded-[7px] px-2.5 whitespace-nowrap ' +
   'hover:bg-panel focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent'
 
-const badgeClass = (kind: string) => {
+export const badgeClass = (kind: string) => {
   const letters = kind.replace(/[^a-z]/g, '')
   return cx(
     'flex-none rounded-full border border-line bg-code-bg px-[7px] py-px text-[11px]',
