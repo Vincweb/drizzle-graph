@@ -21,7 +21,7 @@ a pull request before it can leave your target branch forked.
 <br>
 
 <div align="center">
-<img src="docs/media/screenshot-graph.png" alt="The migration graph: two open heads, a merge node, one row per migration with its SQL summary, the objects it touches, and the commit that added it" width="960">
+<img src="docs/media/screenshot-graph.png" alt="The migration graph: the trunk on the left lane, two open heads named in one strip with the command that collapses them, fork points and a merge tagged, one row per migration with its SQL summary, the objects it touches, and the commit that added it" width="960">
 </div>
 
 <br>
@@ -127,7 +127,7 @@ The page gives you, per migration:
   the full `migration.sql`, coloured, with a copy button
 
 <div align="center">
-<img src="docs/media/screenshot-migration.png" alt="One migration selected: its snapshot id, parents, statement count, objects, commit and PR, and the full migration.sql in the side panel" width="960">
+<img src="docs/media/screenshot-migration.png" alt="One migration selected: its parent and child as buttons, its snapshot id, statement summary, objects, commit and PR, and the coloured migration.sql in the side panel" width="960">
 </div>
 
 **One strip says what is wrong with the folder**, when something is: the open heads, each a button

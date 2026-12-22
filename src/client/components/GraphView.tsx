@@ -305,7 +305,7 @@ export const GraphView = ({ dir }: { dir: string }) => {
                   onSelect={open}
                   onUnfold={unfold}
                 />
-                <ol className="m-0 min-w-0 flex-1 list-none p-0">
+                <ol className="@container m-0 min-w-0 flex-1 list-none p-0">
                   {items.map((item) =>
                     item.kind === 'fold' ? (
                       <FoldedRunRow
@@ -323,7 +323,6 @@ export const GraphView = ({ dir }: { dir: string }) => {
                         selected={item.row.folder === selected}
                         cursor={item.row.folder === cursor}
                         dimmed={isDimmed(item.row.folder)}
-                        panelOpen={panelOpen}
                         joins={item.row.parentFolders.map((folder) => nameOf.get(folder) ?? folder)}
                         flag={
                           involved.has(item.row.folder)

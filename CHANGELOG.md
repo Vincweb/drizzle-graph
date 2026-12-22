@@ -14,6 +14,8 @@
 - The header stays on one line on a narrow screen, and the mark sits on a dark chip, so it no
   longer disappears on the light theme.
 - Ctrl-C ends open event streams instead of waiting on them.
+- A row drops its columns by the width of the list, not of the window, so nothing is cut when the
+  side panel takes half of it.
 
 ### A migration, and the check
 

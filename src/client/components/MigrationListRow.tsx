@@ -10,7 +10,6 @@ type Props = {
   /** Where the keyboard is. */
   cursor: boolean
   dimmed: boolean
-  panelOpen: boolean
   /** For a merge: the names of the branches it joins. */
   joins: string[]
   /** Set when something — a warning, a check — points at this row. */
@@ -22,16 +21,16 @@ const TAG = 'ml-[7px] flex-none rounded border px-1.5 py-px text-[10px] tracking
 const LINK = 'font-mono text-accent hover:underline'
 
 /**
- * A row is exactly one lane-height tall, so a narrow screen cannot wrap — it drops columns
- * instead: the name and the date first, then badges and links, then the objects and the author.
- * Those last two also go when the side panel takes half the width.
+ * A row is exactly one lane-height tall, so it cannot wrap — it drops columns instead: the name
+ * and the date first, then the badges, then the links, then the objects and the author. What
+ * decides is the width of the list, not of the window: with the side panel open the list is half
+ * as wide, and a column that fitted the window would be cut by the panel.
  */
-export const WIDE_COLUMNS =
+const COLUMNS =
   'grid-cols-[minmax(0,1fr)_108px] ' +
-  'md:grid-cols-[minmax(200px,38%)_minmax(0,1fr)_108px] ' +
-  'lg:grid-cols-[minmax(260px,30%)_minmax(0,auto)_minmax(0,1fr)_108px_96px_150px]'
-export const NARROW_COLUMNS =
-  'grid-cols-[minmax(0,1fr)_108px] ' + 'lg:grid-cols-[minmax(200px,40%)_minmax(0,1fr)_108px_150px]'
+  '@lg:grid-cols-[minmax(190px,40%)_minmax(0,1fr)_108px] ' +
+  '@2xl:grid-cols-[minmax(210px,34%)_minmax(0,1fr)_108px_150px] ' +
+  '@5xl:grid-cols-[minmax(260px,30%)_minmax(0,auto)_minmax(0,1fr)_108px_96px_150px]'
 
 export const ROW =
   'grid h-[38px] cursor-pointer items-center gap-2.5 rounded-[7px] px-2.5 whitespace-nowrap ' +
@@ -54,7 +53,6 @@ export const MigrationListRow = ({
   selected,
   cursor,
   dimmed,
-  panelOpen,
   joins,
   flag,
   onSelect,
@@ -64,7 +62,7 @@ export const MigrationListRow = ({
     aria-current={selected ? 'true' : undefined}
     className={cx(
       ROW,
-      panelOpen ? NARROW_COLUMNS : WIDE_COLUMNS,
+      COLUMNS,
       cursor && 'bg-panel',
       selected && 'bg-panel shadow-[inset_0_0_0_1px_var(--color-accent)]',
       !selected && cursor && 'shadow-[inset_2px_0_0_0_var(--color-accent)]',
@@ -88,7 +86,7 @@ export const MigrationListRow = ({
       )}
     </span>
 
-    <span className="hidden gap-[5px] overflow-hidden md:flex">
+    <span className="hidden gap-[5px] overflow-hidden @lg:flex">
       {row.badges.map((badge) => (
         <span key={badge.kind} className={badgeClass(badge.kind)}>
           {badge.label}
@@ -100,23 +98,19 @@ export const MigrationListRow = ({
       )}
     </span>
 
-    {!panelOpen && (
-      <span className="hidden overflow-hidden font-mono text-[11.5px] text-ellipsis text-muted lg:block">
-        {row.tables.join(', ')}
-      </span>
-    )}
+    <span className="hidden overflow-hidden font-mono text-[11.5px] text-ellipsis text-muted @5xl:block">
+      {row.tables.join(', ')}
+    </span>
 
     <span className="overflow-hidden text-xs text-ellipsis text-muted tabular-nums">
       {row.createdAt}
     </span>
 
-    {!panelOpen && (
-      <span className="hidden overflow-hidden text-xs text-ellipsis text-muted lg:block">
-        {row.commit?.author ?? ''}
-      </span>
-    )}
+    <span className="hidden overflow-hidden text-xs text-ellipsis text-muted @5xl:block">
+      {row.commit?.author ?? ''}
+    </span>
 
-    <span className="hidden justify-end gap-2 text-xs lg:flex">
+    <span className="hidden justify-end gap-2 overflow-hidden text-xs @2xl:flex">
       {row.phantom ? null : row.commit && repoUrl ? (
         <>
           <a
