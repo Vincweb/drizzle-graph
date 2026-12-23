@@ -69,7 +69,7 @@ Every [release](https://github.com/Vincweb/drizzle-graph/releases) also carries 
 if you would rather not go through a registry:
 
 ```sh
-npm i -D https://github.com/Vincweb/drizzle-graph/releases/download/v0.3.0/drizzle-graph-0.3.0.tgz
+npm i -D https://github.com/Vincweb/drizzle-graph/releases/download/v0.4.0/drizzle-graph-0.4.0.tgz
 ```
 
 Requires Node 20+. Works with any Drizzle Kit v1 migrations folder (one directory per migration,

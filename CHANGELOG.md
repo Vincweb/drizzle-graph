@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
+
+A guard that cannot pass without having looked, the graph in the terminal, and a page that is
+easier to read.
+
+**Before upgrading a CI job.** `--check` still works. A folder that is missing or holds no
+migration now exits 2, and so does an option it does not know: 0.3.0 passed on an empty folder and
+ignored the option. `--allow-empty` is for a project before its first migration. In the page, the
+check no longer downloads drizzle-kit through `npx` on its own.
 
 ### The welcome page
 
