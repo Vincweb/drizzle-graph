@@ -12,6 +12,14 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- A forced theme is set before the first paint, so the page never flashes the other one.
+         The key and the values are those of settings.ts; a test reads this file for them. -->
+    <script>
+      try {
+        const theme = localStorage.getItem('drizzle-graph.theme')
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

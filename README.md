@@ -172,6 +172,12 @@ the date. A migration you open takes the whole screen rather than half of it, an
 behind a magnifier that opens a field of its own — closing it clears the filter, so no row stays
 dimmed by a field you can no longer see.
 
+**It is lit and worded your way.** The page follows the system's light or dark theme, and speaks
+French to a browser set to French, English to any other. Two switches, at the top of the welcome
+page and at the foot of a graph, choose otherwise: system, light or dark, `EN` or `FR`. The browser
+remembers both, and the other tabs follow. The terminal speaks English only, and what a command
+prints is quoted as it is.
+
 ### The check panel
 
 The **Run drizzle-kit check** button runs the real `drizzle-kit check --output json` and reads its
@@ -447,6 +453,8 @@ src/server/       args.ts     the options, strictly
                   static.ts   the built client, served from dist/client
                   browser.ts  the URL to print, and the browser it is handed to
 src/client/       the page: App.tsx, router.ts (/ and /graph), queries.ts, components/
+                  i18n/       every sentence of the page, in en.ts and fr.ts
+                  settings.ts the theme and the language: what is stored, and what it means
                   components/welcome/  what `/` shows: the picker, the example graph, the pitch
                   public/     favicon, icons and the web manifest
 ```
@@ -458,6 +466,9 @@ markers, a cycle, a duplicate id — are built in a temp folder by the tests tha
 is the stand-in for drizzle-kit: the tests never run, or download, the real one.
 CI runs the same on Node 22, plus `format:check`, then smoke-tests the built CLI against them;
 releases are published to npm from a `v*` tag, with provenance.
+
+A sentence added to the page goes in both `en.ts` and `fr.ts`: the types refuse one that is missing,
+and a test checks that both languages carry the same slots.
 
 Issues and pull requests are welcome. Changes worth mentioning go in [CHANGELOG.md](CHANGELOG.md).
 

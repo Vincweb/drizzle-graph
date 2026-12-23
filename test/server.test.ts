@@ -58,7 +58,11 @@ test('the folder comes from the request, so two of them can be read side by side
 })
 
 test('a folder holding no migration is refused, wherever it is', async () => {
-  assert.equal((await graphIn('packages')).status, 400)
+  const refused = await graphIn('packages')
+  assert.equal(refused.status, 400)
+  // What the page says it from in another language than the server's.
+  const { kind, folders } = (await refused.json()) as { kind: string; folders: string[] }
+  assert.deepEqual([kind, folders], ['no-migrations', ['packages']])
   assert.equal((await graphIn('/etc')).status, 400)
   assert.equal((await graphIn('../../..')).status, 400)
   assert.equal((await fetch(`${origin}/api/check?dir=packages`)).status, 400)

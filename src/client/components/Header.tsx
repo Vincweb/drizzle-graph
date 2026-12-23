@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { WELCOME_PATH } from '../../shared/routes'
 import type { Graph } from '../../shared/types'
 import { cx } from '../cx'
+import { useT } from '../i18n'
 import { Link } from './Link'
 import { LogoMark } from './Logo'
 import { Spinner } from './Spinner'
@@ -45,8 +46,6 @@ const SearchIcon = () => (
   </svg>
 )
 
-const PLACEHOLDER = 'Filter by name, table, sha…'
-
 export const Header = ({
   graph,
   dir,
@@ -61,6 +60,7 @@ export const Header = ({
   rescanning,
   watching,
 }: Props) => {
+  const t = useT()
   /** On a narrow screen the field is behind the magnifier, and opens in a row of its own. */
   const [searching, setSearching] = useState(false)
   const narrowField = useRef<HTMLInputElement>(null)
@@ -95,7 +95,7 @@ export const Header = ({
       className={cx('flex-none text-xs tabular-nums', matches === 0 ? 'text-text' : 'text-muted')}
       aria-live="polite"
     >
-      {matches === 0 ? 'no match' : `${matches} of ${migrations}`}
+      {matches === 0 ? t.header.noMatch : t.header.matches(matches, migrations)}
     </span>
   )
 
@@ -106,7 +106,7 @@ export const Header = ({
             the picker there. */}
         <Link
           to={WELCOME_PATH}
-          title="Open another folder"
+          title={t.header.openAnother}
           className="flex flex-none items-center gap-2 text-text no-underline hover:text-accent"
         >
           <LogoMark />
@@ -116,22 +116,22 @@ export const Header = ({
         <div className="hidden min-w-0 items-center gap-3.5 text-muted tabular-nums sm:flex">
           <Link
             to={WELCOME_PATH}
-            title="Open another folder"
+            title={t.header.openAnother}
             className="min-w-0 truncate font-mono text-text no-underline hover:text-accent"
           >
             {graph?.repoPath ?? dir}
           </Link>
           <span className="hidden flex-none lg:inline">
-            <b className="font-semibold text-text">{migrations}</b> migrations
+            <b className="font-semibold text-text">{migrations}</b> {t.words.migrations(migrations)}
           </span>
           <span className="flex-none">
             <b className={cx('font-semibold', heads > 1 ? 'text-[#ea580c]' : 'text-text')}>
               {heads}
             </b>{' '}
-            {heads === 1 ? 'head' : 'heads'}
+            {t.words.heads(heads)}
           </span>
           <span className="hidden flex-none lg:inline">
-            <b className="font-semibold text-text">{merges}</b> {merges === 1 ? 'merge' : 'merges'}
+            <b className="font-semibold text-text">{merges}</b> {t.words.merges(merges)}
           </span>
         </div>
 
@@ -140,7 +140,7 @@ export const Header = ({
         {/* Narrow: the magnifier opens the field below. Wide: the field is simply there. */}
         <button
           type="button"
-          aria-label="Filter the migrations"
+          aria-label={t.header.filter}
           aria-expanded={searching}
           onClick={() => setSearching((open) => !open)}
           className={cx(BUTTON, 'grid place-items-center md:hidden', searching && 'text-accent')}
@@ -155,8 +155,8 @@ export const Header = ({
             value={filter}
             onChange={(event) => onFilter(event.target.value)}
             onKeyDown={onFieldKey}
-            placeholder={PLACEHOLDER}
-            aria-label="Filter the migrations"
+            placeholder={t.header.filterHint}
+            aria-label={t.header.filter}
             className="w-[220px] min-w-0 rounded-[7px] border border-line bg-bg px-2.5 py-1.5 text-text"
           />
         </span>
@@ -166,10 +166,10 @@ export const Header = ({
           className={BUTTON}
           onClick={onCheck}
           disabled={checking}
-          title="Run drizzle-kit check (c)"
+          title={t.header.checkTitle}
         >
-          <span className="lg:hidden">check</span>
-          <span className="hidden lg:inline">Run drizzle-kit check</span>
+          <span className="lg:hidden">{t.header.checkShort}</span>
+          <span className="hidden lg:inline">{t.header.check}</span>
         </button>
         {/* The spinner sits over the label rather than beside it, so the button keeps its width.
             Watched, the button says so and still rescans: a graph that follows the disk does not
@@ -179,21 +179,17 @@ export const Header = ({
           className={cx(BUTTON, 'relative disabled:opacity-100', watching && 'text-muted')}
           onClick={onRescan}
           disabled={rescanning}
-          title={
-            watching
-              ? 'The folder is watched: the graph follows it. Click to read it again now.'
-              : 'Read the folder again'
-          }
+          title={watching ? t.header.watchingTitle : t.header.rescanTitle}
         >
           <span className={cx('flex items-center gap-1.5', rescanning && 'invisible')}>
             {watching ? (
               <>
                 <span className="size-1.5 flex-none rounded-full bg-[#22c55e]" aria-hidden="true" />
-                <span className="lg:hidden">Watching</span>
-                <span className="hidden lg:inline">Watching the folder</span>
+                <span className="lg:hidden">{t.header.watchingShort}</span>
+                <span className="hidden lg:inline">{t.header.watching}</span>
               </>
             ) : (
-              'Rescan'
+              t.header.rescan
             )}
           </span>
           {rescanning && (
@@ -222,15 +218,15 @@ export const Header = ({
             onBlur={() => {
               if (!filter) setSearching(false)
             }}
-            placeholder={PLACEHOLDER}
-            aria-label="Filter the migrations"
+            placeholder={t.header.filterHint}
+            aria-label={t.header.filter}
             // WebKit's own clear button would sit right next to the one that also closes the row.
             className="min-w-0 flex-1 rounded-[7px] border border-line bg-bg px-2.5 py-1.5 text-text [&::-webkit-search-cancel-button]:appearance-none"
           />
           {count}
           <button
             type="button"
-            aria-label="Close the filter"
+            aria-label={t.header.closeFilter}
             onClick={() => {
               onFilter('')
               setSearching(false)

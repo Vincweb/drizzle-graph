@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { graphPath } from '../shared/routes'
 import { GraphView } from './components/GraphView'
 import { Welcome } from './components/Welcome'
+import { useT } from './i18n'
 import { useDirs, useLookAgain } from './queries'
 import { navigate, useRoute } from './router'
 
@@ -11,6 +12,7 @@ import { navigate, useRoute } from './router'
  * a second tab next to another folder, or sent to someone with the same checkout.
  */
 export const App = () => {
+  const t = useT()
   const route = useRoute()
   const { lookAgain, busy: looking } = useLookAgain()
 
@@ -33,7 +35,7 @@ export const App = () => {
     if (dir) return <GraphView key={dir} dir={dir} />
     // Still finding out whether there is a folder to fall back to.
     if (dirs.isPending)
-      return <p className="px-5 py-12 text-center text-muted italic">Looking for migrations…</p>
+      return <p className="px-5 py-12 text-center text-muted italic">{t.lookingForMigrations}</p>
   }
 
   return (

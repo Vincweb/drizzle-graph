@@ -1,7 +1,14 @@
 import { execFileSync } from 'child_process'
 import fs from 'fs'
 import path from 'path'
-import type { CheckPayload, CheckReport, Graph, GraphWarning, MigrationRow } from '../shared/types'
+import type {
+  Badge,
+  CheckPayload,
+  CheckReport,
+  Graph,
+  GraphWarning,
+  MigrationRow,
+} from '../shared/types'
 
 export type GraphErrorKind = 'conflict-markers' | 'unreadable' | 'duplicate-id' | 'cycle'
 
@@ -205,6 +212,7 @@ const summarize = (sql: string) => {
 
   const badges = [...counts.entries()].map(([key, count]) => ({
     kind: key,
+    count,
     label: BADGE_LABELS[key]?.(count) ?? `${count} ${key}`,
   }))
 
@@ -555,7 +563,7 @@ export const createScanner = ({ migrationsDir }: { migrationsDir: string }) => {
       phantom: true,
       hasSql: false,
       statementCount: 0,
-      badges: [] as { kind: string; label: string }[],
+      badges: [] as Badge[],
       tables: [] as string[],
     }))
     return [...nodes, ...phantoms]
@@ -600,6 +608,7 @@ export const createScanner = ({ migrationsDir }: { migrationsDir: string }) => {
             kind: 'unresolved-parent',
             folder: row.folder,
             message: `lists ${parent} in prevIds, but no folder declares that snapshot`,
+            parent,
           })
           continue
         }
@@ -609,6 +618,7 @@ export const createScanner = ({ migrationsDir }: { migrationsDir: string }) => {
             kind: 'order',
             folder: row.folder,
             message: `sorts before its parent ${parentFolder}, so a migrator going by folder name would run it first`,
+            parent: parentFolder,
           })
       }
       if (!row.hasSql)

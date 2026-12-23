@@ -7,21 +7,55 @@ import type {
   MigrationPayload,
 } from '../shared/types'
 
+/**
+ * Why something could not be read. `message` says it in English, as the server does; `kind` and
+ * `folders` are what another language says it from.
+ */
+export type Failure = { message: string; kind?: string; folders: string[] }
+
+class RequestError extends Error implements Failure {
+  readonly kind?: string
+  readonly folders: string[]
+
+  constructor({ message, kind, folders }: Failure) {
+    super(message)
+    this.name = 'RequestError'
+    this.kind = kind
+    this.folders = folders
+  }
+}
+
+export const failureOf = (error: Error): Failure =>
+  error instanceof RequestError ? error : { message: error.message, folders: [] }
+
 /** What the server says went wrong, when it is the one answering. */
-const errorIn = (payload: unknown) =>
-  typeof payload === 'object' &&
-  payload !== null &&
-  'error' in payload &&
-  typeof payload.error === 'string'
-    ? payload.error
-    : null
+const failureIn = (payload: unknown): Failure | null => {
+  if (typeof payload !== 'object' || payload === null) return null
+  const { error, kind, folders } = payload as Record<string, unknown>
+  if (typeof error !== 'string') return null
+  return {
+    message: error,
+    kind: typeof kind === 'string' ? kind : undefined,
+    folders: Array.isArray(folders) ? folders.map(String) : [],
+  }
+}
 
 const read = async <T>(url: string): Promise<T> => {
-  const response = await fetch(url)
+  // A browser words this one its own way, and none of them says what to do about it.
+  const response = await fetch(url).catch(() => {
+    throw new RequestError({
+      message: 'the server does not answer, drizzle-graph may have stopped',
+      kind: 'no-answer',
+      folders: [],
+    })
+  })
   const payload: unknown = await response.json().catch(() => null)
   // The server explains a refused folder in the body; the status is the fallback for an answer
   // that is not one of ours, such as a 404 from a stale asset URL.
-  if (!response.ok) throw new Error(errorIn(payload) ?? `${url} answered ${response.status}`)
+  if (!response.ok)
+    throw new RequestError(
+      failureIn(payload) ?? { message: `${url} answered ${response.status}`, folders: [] },
+    )
   return payload as T
 }
 

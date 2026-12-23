@@ -1,8 +1,11 @@
 import type { ReactNode } from 'react'
 import type { Graph, MigrationRow } from '../../shared/types'
+import { failureOf } from '../api'
 import { cx } from '../cx'
+import { useT } from '../i18n'
 import { useMigrationSql } from '../queries'
 import { CopyButton } from './CopyButton'
+import { Rich } from './Rich'
 import { SqlBlock } from './SqlBlock'
 
 const NOTE = 'm-0 rounded-lg border border-line bg-code-bg p-3 text-xs text-muted italic'
@@ -30,6 +33,7 @@ const Relatives = ({
   empty: string
   onOpen: (folder: string) => void
 }) => {
+  const t = useT()
   if (folders.length === 0) return <span className="text-muted">{empty}</span>
   return (
     <span className="flex min-w-0 flex-wrap gap-1.5">
@@ -38,11 +42,7 @@ const Relatives = ({
         // A parent no folder declares is an id, and there is nowhere to go.
         if (!row || row.phantom)
           return (
-            <span
-              key={folder}
-              className="font-mono text-muted italic"
-              title="No folder declares it"
-            >
+            <span key={folder} className="font-mono text-muted italic" title={t.migration.noFolder}>
               {folder}
             </span>
           )
@@ -75,16 +75,26 @@ export const MigrationDetails = ({
   /** Open another migration in this panel. */
   onOpen: (folder: string) => void
 }) => {
+  const t = useT()
   const sql = useMigrationSql(dir, row.phantom ? null : row.folder)
   const warnings = graph.warnings.filter((warning) => warning.folder === row.folder)
 
   if (row.phantom)
     return (
       <p className="my-4">
-        No folder in <code className="font-mono">{graph.repoPath}/</code> declares this snapshot,
-        but <Relatives folders={row.children} graph={graph} empty="a migration" onOpen={onOpen} />{' '}
-        lists it in <code className="font-mono">prevIds</code>. Restore the folder from git, or
-        delete the migrations that come after it and generate again.
+        <Rich
+          text={t.migration.phantom.replace('{repo}', () => graph.repoPath)}
+          slots={{
+            children: (
+              <Relatives
+                folders={row.children}
+                graph={graph}
+                empty={t.migration.phantomChild}
+                onOpen={onOpen}
+              />
+            ),
+          }}
+        />
       </p>
     )
 
@@ -96,10 +106,7 @@ export const MigrationDetails = ({
           {row.isMerge && <span className={cx(TAG, 'border-line text-muted')}>merge</span>}
           {row.isFork && <span className={cx(TAG, 'border-line text-muted')}>fork</span>}
           {row.onTrunk && (
-            <span
-              className={cx(TAG, 'border-line text-muted')}
-              title="On the longest chain from a head to the first migration"
-            >
+            <span className={cx(TAG, 'border-line text-muted')} title={t.migration.trunkTitle}>
               trunk
             </span>
           )}
@@ -111,42 +118,40 @@ export const MigrationDetails = ({
           key={warning.kind}
           className="mt-3.5 mb-0 rounded-lg border border-warn-line bg-warn-bg px-3 py-2 text-xs"
         >
-          This migration {warning.message}.
+          {t.migration.warning(t.warning(warning))}
         </p>
       ))}
 
       <dl className="my-4 grid grid-cols-[72px_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5 md:grid-cols-[92px_minmax(0,1fr)]">
-        <Field label={row.parentFolders.length > 1 ? 'parents' : 'parent'}>
+        <Field label={t.migration.parents(row.parentFolders.length)}>
           <Relatives
             folders={row.parentFolders}
             graph={graph}
-            empty="none: a first migration"
+            empty={t.migration.noParent}
             onOpen={onOpen}
           />
         </Field>
-        <Field label={row.children.length > 1 ? 'children' : 'child'}>
+        <Field label={t.migration.children(row.children.length)}>
           <Relatives
             folders={row.children}
             graph={graph}
-            empty="none: an open head"
+            empty={t.migration.noChild}
             onOpen={onOpen}
           />
         </Field>
-        <Field label="created">
+        <Field label={t.migration.created}>
           <span className="font-mono tabular-nums">{row.createdAt || '—'}</span>
         </Field>
-        <Field label="snapshot">
+        <Field label={t.migration.snapshot}>
           <span className="font-mono break-all">{row.id}</span>
         </Field>
-        <Field label="statements">
+        <Field label={t.migration.statements}>
           <span className="font-mono">{row.statementCount}</span>
           {row.badges.length > 0 && (
-            <span className="ml-2 text-muted">
-              {row.badges.map((badge) => badge.label).join(' · ')}
-            </span>
+            <span className="ml-2 text-muted">{row.badges.map(t.badge).join(' · ')}</span>
           )}
         </Field>
-        <Field label="objects">
+        <Field label={t.migration.objects}>
           {row.tables.length ? (
             <span className="flex flex-wrap gap-1.5">
               {row.tables.map((table) => (
@@ -164,7 +169,7 @@ export const MigrationDetails = ({
         </Field>
         {row.commit ? (
           <>
-            <Field label="commit">
+            <Field label={t.migration.commit}>
               {graph.repoUrl ? (
                 <>
                   <a
@@ -197,27 +202,29 @@ export const MigrationDetails = ({
                 {row.commit.author}
               </span>
             </Field>
-            <Field label="subject">{row.commit.subject}</Field>
+            <Field label={t.migration.subject}>{row.commit.subject}</Field>
           </>
         ) : (
-          <Field label="commit">
-            <span className="text-muted">not committed</span>
+          <Field label={t.migration.commit}>
+            <span className="text-muted">{t.migration.notCommitted}</span>
           </Field>
         )}
       </dl>
 
-      {sql.isPending && <p className={NOTE}>Loading…</p>}
-      {sql.error && <p className={NOTE}>Failed to read migration.sql: {sql.error.message}</p>}
+      {sql.isPending && <p className={NOTE}>{t.migration.loading}</p>}
+      {sql.error && (
+        <p className={NOTE}>{t.migration.sqlFailed(t.failure(failureOf(sql.error)))}</p>
+      )}
       {sql.data &&
         (sql.data.sql ? (
           <SqlBlock sql={sql.data.sql} />
         ) : (
           <p className={NOTE}>
             {!row.hasSql
-              ? 'This folder has no migration.sql.'
+              ? t.migration.noSqlFile
               : row.isMerge
-                ? 'No SQL: this migration only joins its parents.'
-                : 'migration.sql is empty.'}
+                ? t.migration.mergeNoSql
+                : t.migration.emptySql}
           </p>
         ))}
     </>
@@ -242,28 +249,31 @@ export const MigrationToolbar = ({
   onOpen: (folder: string) => void
   /** The address of this migration, worked out when asked for. */
   link: () => string
-}) => (
-  <>
-    <CopyButton text={link} label="Copy link" />
-    <button
-      type="button"
-      className={STEP}
-      aria-label="Newer migration"
-      title="Newer migration (↑)"
-      disabled={!newer}
-      onClick={() => newer && onOpen(newer)}
-    >
-      ↑
-    </button>
-    <button
-      type="button"
-      className={STEP}
-      aria-label="Older migration"
-      title="Older migration (↓)"
-      disabled={!older}
-      onClick={() => older && onOpen(older)}
-    >
-      ↓
-    </button>
-  </>
-)
+}) => {
+  const t = useT()
+  return (
+    <>
+      <CopyButton text={link} label={t.migration.copyLink} />
+      <button
+        type="button"
+        className={STEP}
+        aria-label={t.migration.newer}
+        title={`${t.migration.newer} (↑)`}
+        disabled={!newer}
+        onClick={() => newer && onOpen(newer)}
+      >
+        ↑
+      </button>
+      <button
+        type="button"
+        className={STEP}
+        aria-label={t.migration.older}
+        title={`${t.migration.older} (↓)`}
+        disabled={!older}
+        onClick={() => older && onOpen(older)}
+      >
+        ↓
+      </button>
+    </>
+  )
+}

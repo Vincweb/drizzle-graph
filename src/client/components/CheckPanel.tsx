@@ -2,8 +2,11 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import { folderOf } from '../../shared/check'
 import { MERGE_HEADS } from '../../shared/commands'
 import type { CheckBranch, CheckError, CheckPayload, Graph } from '../../shared/types'
+import { failureOf } from '../api'
 import { cx } from '../cx'
+import { useT, type Strings } from '../i18n'
 import { CopyButton } from './CopyButton'
+import { Rich } from './Rich'
 
 const statementKey = (branch: CheckBranch) =>
   `${branch.action}|${JSON.stringify(branch.target ?? {})}`
@@ -19,14 +22,17 @@ const Verdict = ({ ok, children }: { ok?: boolean; children: ReactNode }) => (
   </div>
 )
 
-const Code = ({ children }: { children: ReactNode }) => (
-  <code className="font-mono text-xs break-all">{children}</code>
+const CODE = 'font-mono text-xs break-all'
+const Code = ({ children }: { children: ReactNode }) => <code className={CODE}>{children}</code>
+
+const Text = ({ text, slots }: { text: string; slots?: Record<string, ReactNode> }) => (
+  <Rich text={text} code={CODE} slots={slots} />
 )
 
 const Raw = ({ text }: { text: string }) => (
   <details className="mb-3">
     <summary className="cursor-pointer text-xs text-muted hover:text-accent">
-      What drizzle-kit printed
+      {useT().check.printed}
     </summary>
     <pre className="mt-2 mb-0 overflow-auto rounded-lg border border-line bg-code-bg p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap">
       {text}
@@ -48,9 +54,10 @@ const Places = createContext<{ known: Set<string>; onJump: (folder: string) => v
 
 /** A migration drizzle-kit named: a way to it when the graph has it, its name when not. */
 const Folder = ({ path }: { path: string | null | undefined }) => {
+  const t = useT()
   const { known, onJump } = useContext(Places)
   const folder = folderOf(path ?? '')
-  if (!known.has(folder)) return <Code>{folder || '(empty branch)'}</Code>
+  if (!known.has(folder)) return <Code>{folder || t.check.emptyBranch}</Code>
   return (
     <button
       type="button"
@@ -74,56 +81,30 @@ const Folders = ({ paths }: { paths: string[] }) => (
 )
 
 /** What each integrity `kind` of a `check_error` means, and what fixes it. */
-const integrityMessage = (failure: CheckError): ReactNode => {
-  const at = <Folder path={failure.snapshot} />
+const Integrity = ({ failure }: { failure: CheckError }) => {
+  const t = useT()
+  const [text, slots] = integrityText(failure, t.check)
+  return <Text text={text} slots={{ at: <Folder path={failure.snapshot} />, ...slots }} />
+}
+
+const integrityText = (
+  failure: CheckError,
+  t: Strings['check'],
+): [text: string, slots?: Record<string, ReactNode>] => {
   switch (failure.kind) {
     case 'non_latest':
-      return (
-        <>
-          {at} is in an older snapshot format. Run <Code>drizzle-kit up</Code>, review the converted
-          folder, and commit it.
-        </>
-      )
+      return [t.nonLatest]
     case 'unsupported':
-      return (
-        <>{at} was written by a newer drizzle-kit than the one installed. Update drizzle-kit.</>
-      )
+      return [t.unsupported]
     case 'order':
-      return (
-        <>
-          {at} sorts before its parent <Folder path={failure.parentSnapshot} />, so migrate could
-          run it first. Rename its folder so that it sorts after the parent.
-        </>
-      )
+      return [t.order, { parent: <Folder path={failure.parentSnapshot} /> }]
     case 'malformed':
-      if (failure.parentId)
-        return (
-          <>
-            {at} lists the parent <Code>{failure.parentId}</Code>, which no folder holds. Restore
-            that folder from git, or delete this migration and every later one and generate again.
-          </>
-        )
+      if (failure.parentId) return [t.missingParent, { parent: <Code>{failure.parentId}</Code> }]
       if (failure.baseSnapshot)
-        return (
-          <>
-            {at} and <Folder path={failure.baseSnapshot} /> are both first migrations: two branches
-            each started from an empty folder. Delete one of them with every migration after it,
-            then generate again.
-          </>
-        )
-      return (
-        <>
-          {at} cannot be read — a git merge may have left conflict markers in it, or its first
-          migration is gone. Restore it from git.
-        </>
-      )
+        return [t.twoFirsts, { base: <Folder path={failure.baseSnapshot} /> }]
+      return [t.malformed]
     default:
-      return (
-        <>
-          drizzle-kit check reported <Code>{failure.kind}</Code>
-          {failure.snapshot && <> on {at}</>}.
-        </>
-      )
+      return [failure.snapshot ? t.otherKindAt : t.otherKind, { kind: <Code>{failure.kind}</Code> }]
   }
 }
 
@@ -144,6 +125,7 @@ type Props = {
  * on a forked graph is the case the guard exists for, so the two are never shown apart.
  */
 export const CheckPanel = ({ payload, pending, error, graph, onJump, onRunWithNpx }: Props) => {
+  const t = useT()
   const known = useMemo(
     () => new Set(graph?.rows.filter((row) => !row.phantom).map((row) => row.folder)),
     [graph],
@@ -155,11 +137,13 @@ export const CheckPanel = ({ payload, pending, error, graph, onJump, onRunWithNp
 
   const graphVerdict = graph && (
     <>
-      <Heading>The graph</Heading>
+      <Heading>{t.check.graph}</Heading>
       {forked ? (
         <Verdict>
-          <b className="font-semibold">{heads.length} open heads: </b>
-          <Folders paths={heads} />.
+          <Text
+            text={t.check.openHeads}
+            slots={{ count: heads.length, heads: <Folders paths={heads} /> }}
+          />
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Code>{MERGE_HEADS}</Code>
             <CopyButton text={MERGE_HEADS} />
@@ -167,31 +151,28 @@ export const CheckPanel = ({ payload, pending, error, graph, onJump, onRunWithNp
         </Verdict>
       ) : (
         <Verdict ok>
-          One head: <Folder path={heads[0]} />.
+          <Text text={t.check.oneHead} slots={{ head: <Folder path={heads[0]} /> }} />
         </Verdict>
       )}
     </>
   )
 
   const kitVerdict = (): ReactNode => {
-    if (pending) return <p className="my-0 text-muted italic">Running drizzle-kit check…</p>
-    if (error) return <Verdict>The check could not run: {error.message}</Verdict>
+    if (pending) return <p className="my-0 text-muted italic">{t.check.running}</p>
+    if (error) return <Verdict>{t.check.couldNotRun(t.failure(failureOf(error)))}</Verdict>
     if (!payload) return null
 
     if (payload.needsNpx)
       return (
         <Verdict>
-          <b className="font-semibold">Nothing ran. </b>
-          No drizzle-kit is installed near this folder. Install it in the project that owns these
-          migrations (<Code>npm i -D drizzle-kit</Code>) and run the check again — or run it once
-          through npx, which downloads drizzle-kit from npm and executes it on this machine.
+          <Text text={t.check.nothingRan} />
           <div className="mt-2.5">
             <button
               type="button"
               onClick={onRunWithNpx}
               className="cursor-pointer rounded-[7px] border border-line bg-bg px-[11px] py-1.5 text-text hover:border-accent hover:text-accent"
             >
-              Download and run with npx
+              {t.check.runWithNpx}
             </button>
           </div>
         </Verdict>
@@ -203,13 +184,9 @@ export const CheckPanel = ({ payload, pending, error, graph, onJump, onRunWithNp
         <>
           <Verdict ok={!forked}>
             {forked ? (
-              <>
-                <b className="font-semibold">Green, on a forked graph. </b>
-                The branches commute, so drizzle-kit has nothing to object to — and nothing stops
-                this from being merged with {heads.length} heads. Collapse them before it is.
-              </>
+              <Text text={t.check.greenOnFork} slots={{ count: heads.length }} />
             ) : (
-              'Everything commutes.'
+              t.check.commutes
             )}
           </Verdict>
           {report.warnings?.map((warning) => (
@@ -222,7 +199,9 @@ export const CheckPanel = ({ payload, pending, error, graph, onJump, onRunWithNp
     if (failure?.code === 'check_error' && failure.kind !== 'conflicts')
       return (
         <>
-          <Verdict>{integrityMessage(failure)}</Verdict>
+          <Verdict>
+            <Integrity failure={failure} />
+          </Verdict>
           <Raw text={payload.raw} />
         </>
       )
@@ -233,11 +212,10 @@ export const CheckPanel = ({ payload, pending, error, graph, onJump, onRunWithNp
         <>
           <Verdict>
             {!payload.raw
-              ? 'drizzle-kit started and printed nothing. Run it in a terminal from the project ' +
-                'that owns these migrations to see why.'
+              ? t.check.printedNothing
               : failure?.code
-                ? `drizzle-kit check failed with ${failure.code}.`
-                : `drizzle-kit check exited ${payload.code} without a report this page understands.`}
+                ? t.check.failedWith(failure.code)
+                : t.check.exited(payload.code)}
           </Verdict>
           {payload.raw && <Raw text={payload.raw} />}
         </>
@@ -254,32 +232,31 @@ export const CheckPanel = ({ payload, pending, error, graph, onJump, onRunWithNp
       <>
         <Verdict>
           <b className="font-semibold">
-            {count} {count === 1 ? 'conflict' : 'conflicts'}.{' '}
+            {count} {t.words.conflicts(count)}.{' '}
           </b>
           {fix ? (
             <>
-              <Code>drizzle-kit generate --fix-conflicts</Code> deletes the conflicting migrations
-              of both branches, and their children, then generates one migration from the schema:
-              only when no shared database ran them, since every database that did must be reset. It
-              would delete <Folders paths={fix.migrations} />.
+              <Text
+                text={t.check.fixConflicts}
+                slots={{ migrations: <Folders paths={fix.migrations} /> }}
+              />
               {fix.customMigrations.length > 0 && (
                 <>
                   {' '}
-                  <b className="font-semibold">
-                    Hand-written SQL is lost with <Folders paths={fix.customMigrations} />.
-                  </b>
+                  <Text
+                    text={t.check.customLost}
+                    slots={{ migrations: <Folders paths={fix.customMigrations} /> }}
+                  />
                 </>
               )}
             </>
           ) : sameStatementEverywhere ? (
-            <>
-              Every conflict is the same statement on both branches — two branches merged the same
-              fork independently. An empty merge migration is enough:{' '}
-              <Code>{MERGE_HEADS} --ignore-conflicts</Code>
-            </>
+            <Text
+              text={t.check.sameStatement}
+              slots={{ command: <Code>{MERGE_HEADS} --ignore-conflicts</Code> }}
+            />
           ) : (
-            'At least one conflict reports different statements on the same object — the ' +
-            'branches genuinely disagree, so the merge needs real SQL, not an empty migration.'
+            t.check.differentStatements
           )}
         </Verdict>
 
@@ -289,8 +266,16 @@ export const CheckPanel = ({ payload, pending, error, graph, onJump, onRunWithNp
             className="mb-3 rounded-lg border border-line bg-code-bg px-3 py-2.5"
           >
             <div className="text-xs text-muted">
-              fork point:{' '}
-              {detail.parentPath ? <Folder path={detail.parentPath} /> : 'the empty folder'}
+              <Text
+                text={t.check.forkPoint}
+                slots={{
+                  folder: detail.parentPath ? (
+                    <Folder path={detail.parentPath} />
+                  ) : (
+                    t.check.emptyFolder
+                  ),
+                }}
+              />
             </div>
             {detail.branches.map((branch, position) => (
               <div key={branch.leafPath ?? position} className="mt-1.5 text-xs">
@@ -305,7 +290,10 @@ export const CheckPanel = ({ payload, pending, error, graph, onJump, onRunWithNp
   }
 
   const runner = !pending && payload?.runner
-  const seconds = runner ? (runner.durationMs / 1000).toFixed(1) : ''
+  const seconds = ((runner ? runner.durationMs : 0) / 1000).toLocaleString(t.locale, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  })
 
   return (
     <Places value={places}>
@@ -314,10 +302,21 @@ export const CheckPanel = ({ payload, pending, error, graph, onJump, onRunWithNp
       {kitVerdict()}
       {runner && (
         <p className="mt-3 mb-0 text-xs break-words text-muted">
-          Ran <span className="font-mono">{runner.command}</span>
-          {runner.version && <> {runner.version}</>} from{' '}
-          <span className="font-mono">{runner.cwd}</span> in {seconds} s · exit {payload.code}
-          {runner.viaNpx && ' · downloaded through npx'}
+          <Text
+            text={t.check.ran}
+            slots={{
+              command: (
+                <>
+                  <span className="font-mono">{runner.command}</span>
+                  {runner.version && <> {runner.version}</>}
+                </>
+              ),
+              cwd: <span className="font-mono">{runner.cwd}</span>,
+              seconds,
+              code: payload.code,
+            }}
+          />
+          {runner.viaNpx && t.check.viaNpx}
         </p>
       )}
     </Places>

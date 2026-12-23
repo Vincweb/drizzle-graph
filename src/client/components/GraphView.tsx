@@ -2,6 +2,8 @@ import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { foldersInCheck } from '../../shared/check'
 import { FOLD_ABOVE, foldLinearRuns, unfolded, type GraphItem } from '../../shared/fold'
 import type { MigrationRow } from '../../shared/types'
+import { cx } from '../cx'
+import { useT } from '../i18n'
 import { useCheck, useGraph, useRescan, useWatch } from '../queries'
 import { setParams, useRoute, withParams } from '../router'
 import { CheckPanel } from './CheckPanel'
@@ -9,6 +11,7 @@ import { GraphLanes } from './GraphLanes'
 import { Header } from './Header'
 import { MigrationDetails, MigrationToolbar } from './MigrationDetails'
 import { FoldedRunRow, MigrationListRow } from './MigrationListRow'
+import { Settings } from './Settings'
 import { SHORTCUTS } from './shortcuts'
 import { SidePanel } from './SidePanel'
 import { StatusStrip } from './StatusStrip'
@@ -42,6 +45,7 @@ const isTyping = (target: EventTarget | null) =>
  * open panel and the filter belong to the folder being looked at, so switching starts clean.
  */
 export const GraphView = ({ dir }: { dir: string }) => {
+  const t = useT()
   const route = useRoute()
   const graph = useGraph(dir)
   const { rescan, busy: rescanning } = useRescan()
@@ -79,13 +83,17 @@ export const GraphView = ({ dir }: { dir: string }) => {
     [rows, term],
   )
   const matched = useMemo(() => new Set(matching.map((row) => row.folder)), [matching])
-  const nameOf = useMemo(() => new Map(rows.map((row) => [row.folder, row.name])), [rows])
+  const nameOf = useMemo(
+    () =>
+      new Map(rows.map((row) => [row.folder, row.phantom ? t.graph.unknownParentRow : row.name])),
+    [rows, t],
+  )
   const flags = useMemo(() => {
     const byFolder = new Map<string, string>()
     for (const warning of graph.data?.warnings ?? [])
-      byFolder.set(warning.folder, `${warning.folder} ${warning.message}`)
+      byFolder.set(warning.folder, `${warning.folder} ${t.warning(warning)}`)
     return byFolder
-  }, [graph.data])
+  }, [graph.data, t])
 
   const selectedRow = rows.find((row) => row.folder === selected)
   const panelOpen = checkOpen || selected !== null
@@ -286,7 +294,7 @@ export const GraphView = ({ dir }: { dir: string }) => {
       <div className="flex min-h-0 min-w-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col">
           <main className="flex min-h-0 min-w-0 flex-1 items-start overflow-auto px-3 pt-3 pb-15 sm:px-5">
-            {graph.isPending && <p className="text-muted italic">Reading the migrations folder…</p>}
+            {graph.isPending && <p className="text-muted italic">{t.readingFolder}</p>}
             {graph.data && (
               <>
                 <GraphLanes
@@ -318,7 +326,7 @@ export const GraphView = ({ dir }: { dir: string }) => {
                         joins={item.row.parentFolders.map((folder) => nameOf.get(folder) ?? folder)}
                         flag={
                           involved.has(item.row.folder)
-                            ? 'Named by drizzle-kit check'
+                            ? t.graph.namedByCheck
                             : flags.get(item.row.folder)
                         }
                         onSelect={open}
@@ -329,37 +337,17 @@ export const GraphView = ({ dir }: { dir: string }) => {
               </>
             )}
           </main>
-
-          {/* Keys are for a keyboard: nothing to say about them on a phone. */}
-          <footer className="hidden flex-none items-center gap-x-4 border-t border-line bg-panel px-5 py-1.5 text-[11px] text-muted md:flex">
-            {SHORTCUTS.map(([keys, what]) => (
-              <span key={what} className="flex-none">
-                <kbd className="mr-1 rounded border border-line bg-code-bg px-1 font-mono text-[10.5px] text-text">
-                  {keys}
-                </kbd>
-                {what}
-              </span>
-            ))}
-            {foldable && (
-              <button
-                type="button"
-                className="ml-auto flex-none cursor-pointer border-0 bg-transparent p-0 text-muted underline decoration-line hover:text-accent"
-                onClick={() => {
-                  setFoldRuns(folded === 0)
-                  setOpened(new Set())
-                }}
-              >
-                {folded > 0
-                  ? `${folded} linear migrations folded · show all`
-                  : 'Fold the linear runs'}
-              </button>
-            )}
-          </footer>
         </div>
 
         {panelOpen && (
           <SidePanel
-            title={checkOpen ? 'Check' : selectedRow?.phantom ? 'Unknown parent' : (selected ?? '')}
+            title={
+              checkOpen
+                ? t.check.title
+                : selectedRow?.phantom
+                  ? t.graph.unknownParent
+                  : (selected ?? '')
+            }
             toolbar={
               !checkOpen &&
               selected !== null && (
@@ -385,15 +373,49 @@ export const GraphView = ({ dir }: { dir: string }) => {
             ) : selectedRow && graph.data ? (
               <MigrationDetails row={selectedRow} graph={graph.data} dir={dir} onOpen={open} />
             ) : graph.isPending ? (
-              <p className="my-4 text-muted italic">Reading the migrations folder…</p>
+              <p className="my-4 text-muted italic">{t.readingFolder}</p>
             ) : (
-              <p className="my-4 text-muted italic">
-                {selected} is not in this folder — renamed or removed since the link was made.
-              </p>
+              <p className="my-4 text-muted italic">{t.graph.notInFolder(selected ?? '')}</p>
             )}
           </SidePanel>
         )}
       </div>
+
+      {/* Under the panel too, so opening one does not squeeze it. Keys are for a keyboard: on a
+          phone only the settings are left. */}
+      <footer className="flex flex-none items-center gap-x-4 border-t border-line bg-panel px-3 py-1 text-[11px] text-muted sm:px-5">
+        <span
+          className={cx('hidden flex-none items-center gap-x-4', foldable ? 'lg:flex' : 'md:flex')}
+        >
+          {SHORTCUTS.map(([keys, what]) => (
+            <span key={what} className="flex-none">
+              <kbd className="mr-1 rounded border border-line bg-code-bg px-1 font-mono text-[10.5px] text-text">
+                {keys}
+              </kbd>
+              {t.shortcuts[what]}
+            </span>
+          ))}
+        </span>
+        <span className="ml-auto" />
+        {foldable && (
+          <button
+            type="button"
+            className="min-w-0 cursor-pointer truncate border-0 bg-transparent p-0 text-muted underline decoration-line hover:text-accent"
+            onClick={() => {
+              setFoldRuns(folded === 0)
+              setOpened(new Set())
+            }}
+          >
+            <span className="lg:hidden">
+              {folded > 0 ? t.graph.showAllShort(folded) : t.graph.foldShort}
+            </span>
+            <span className="hidden lg:inline">
+              {folded > 0 ? t.graph.showAll(folded) : t.graph.fold}
+            </span>
+          </button>
+        )}
+        <Settings />
+      </footer>
     </div>
   )
 }

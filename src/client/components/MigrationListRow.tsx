@@ -1,5 +1,7 @@
 import type { MigrationRow } from '../../shared/types'
 import { cx } from '../cx'
+import { useT } from '../i18n'
+import { Rich } from './Rich'
 
 type Props = {
   row: MigrationRow
@@ -57,102 +59,112 @@ export const MigrationListRow = ({
   joins,
   flag,
   onSelect,
-}: Props) => (
-  <li
-    data-folder={row.folder}
-    aria-current={selected ? 'true' : undefined}
-    className={cx(
-      ROW,
-      COLUMNS,
-      cursor && 'bg-panel',
-      selected && 'bg-panel shadow-[inset_0_0_0_1px_var(--color-accent)]',
-      !selected && cursor && 'shadow-[inset_2px_0_0_0_var(--color-accent)]',
-      dimmed && 'opacity-20',
-    )}
-    onClick={() => onSelect(row.folder)}
-  >
-    {/* The name gives way before the tags do: a long one is cut, `merge` and `head` stay whole. */}
-    <span
-      className={cx('flex min-w-0 items-center', row.phantom && 'text-muted italic')}
-      title={row.phantom ? undefined : row.folder}
+}: Props) => {
+  const t = useT()
+  return (
+    <li
+      data-folder={row.folder}
+      aria-current={selected ? 'true' : undefined}
+      className={cx(
+        ROW,
+        COLUMNS,
+        cursor && 'bg-panel',
+        selected && 'bg-panel shadow-[inset_0_0_0_1px_var(--color-accent)]',
+        !selected && cursor && 'shadow-[inset_2px_0_0_0_var(--color-accent)]',
+        dimmed && 'opacity-20',
+      )}
+      onClick={() => onSelect(row.folder)}
     >
-      <span className="truncate font-medium">{row.name}</span>
-      {row.isMerge && <span className={cx(TAG, 'border-line bg-code-bg text-muted')}>merge</span>}
-      {row.isFork && <span className={cx(TAG, 'border-line bg-code-bg text-muted')}>fork</span>}
-      {row.isHead && <span className={cx(TAG, 'border-accent bg-code-bg text-accent')}>head</span>}
-      {flag && (
-        <span className={cx(TAG, 'border-warn-line bg-warn-bg text-text normal-case')} title={flag}>
-          !
+      {/* The name gives way before the tags do: a long one is cut, `merge` and `head` stay whole. */}
+      <span
+        className={cx('flex min-w-0 items-center', row.phantom && 'text-muted italic')}
+        title={row.phantom ? undefined : row.folder}
+      >
+        <span className={cx('truncate font-medium', row.phantom && 'pr-0.5')}>
+          {row.phantom ? t.graph.unknownParentRow : row.name}
         </span>
-      )}
-    </span>
-
-    <span className="hidden gap-[5px] overflow-hidden @lg:flex">
-      {row.badges.map((badge) => (
-        <span key={badge.kind} className={badgeClass(badge.kind)}>
-          {badge.label}
-        </span>
-      ))}
-      {/* A merge has no SQL of its own to summarise: what it joins is what there is to say. */}
-      {row.isMerge && row.badges.length === 0 && (
-        <span className="truncate text-xs text-muted">joins {joins.join(' + ')}</span>
-      )}
-    </span>
-
-    <span className="hidden overflow-hidden font-mono text-[11.5px] text-ellipsis text-muted @5xl:block">
-      {row.tables.join(', ')}
-    </span>
-
-    <span className="overflow-hidden text-xs text-ellipsis text-muted tabular-nums">
-      {row.createdAt}
-    </span>
-
-    <span className="hidden overflow-hidden text-xs text-ellipsis text-muted @5xl:block">
-      {row.commit?.author ?? ''}
-    </span>
-
-    <span className="hidden justify-end gap-2 overflow-hidden text-xs @2xl:flex">
-      {row.phantom ? null : row.commit && repoUrl ? (
-        <>
-          <a
-            className={LINK}
-            href={`${repoUrl}/blob/${row.commit.sha}/${repoPath}/${encodeURIComponent(row.folder)}/migration.sql`}
-            target="_blank"
-            rel="noreferrer"
-            tabIndex={-1}
-            onClick={(event) => event.stopPropagation()}
+        {row.isMerge && <span className={cx(TAG, 'border-line bg-code-bg text-muted')}>merge</span>}
+        {row.isFork && <span className={cx(TAG, 'border-line bg-code-bg text-muted')}>fork</span>}
+        {row.isHead && (
+          <span className={cx(TAG, 'border-accent bg-code-bg text-accent')}>head</span>
+        )}
+        {flag && (
+          <span
+            className={cx(TAG, 'border-warn-line bg-warn-bg text-text normal-case')}
+            title={flag}
           >
-            sql
-          </a>
-          {row.commit.pr && (
+            !
+          </span>
+        )}
+      </span>
+
+      <span className="hidden gap-[5px] overflow-hidden @lg:flex">
+        {row.badges.map((badge) => (
+          <span key={badge.kind} className={badgeClass(badge.kind)}>
+            {t.badge(badge)}
+          </span>
+        ))}
+        {/* A merge has no SQL of its own to summarise: what it joins is what there is to say. */}
+        {row.isMerge && row.badges.length === 0 && (
+          <span className="truncate text-xs text-muted">{t.graph.joins(joins.join(' + '))}</span>
+        )}
+      </span>
+
+      <span className="hidden overflow-hidden font-mono text-[11.5px] text-ellipsis text-muted @5xl:block">
+        {row.tables.join(', ')}
+      </span>
+
+      <span className="overflow-hidden text-xs text-ellipsis text-muted tabular-nums">
+        {row.createdAt}
+      </span>
+
+      <span className="hidden overflow-hidden text-xs text-ellipsis text-muted @5xl:block">
+        {row.commit?.author ?? ''}
+      </span>
+
+      <span className="hidden justify-end gap-2 overflow-hidden text-xs @2xl:flex">
+        {row.phantom ? null : row.commit && repoUrl ? (
+          <>
             <a
               className={LINK}
-              href={`${repoUrl}/pull/${row.commit.pr}`}
+              href={`${repoUrl}/blob/${row.commit.sha}/${repoPath}/${encodeURIComponent(row.folder)}/migration.sql`}
               target="_blank"
               rel="noreferrer"
               tabIndex={-1}
               onClick={(event) => event.stopPropagation()}
             >
-              #{row.commit.pr}
+              sql
             </a>
-          )}
-          <a
-            className={LINK}
-            href={`${repoUrl}/commit/${row.commit.sha}`}
-            target="_blank"
-            rel="noreferrer"
-            tabIndex={-1}
-            onClick={(event) => event.stopPropagation()}
-          >
-            {row.commit.sha.slice(0, 8)}
-          </a>
-        </>
-      ) : (
-        <span className="text-[11px] text-muted">{row.commit ? '' : 'uncommitted'}</span>
-      )}
-    </span>
-  </li>
-)
+            {row.commit.pr && (
+              <a
+                className={LINK}
+                href={`${repoUrl}/pull/${row.commit.pr}`}
+                target="_blank"
+                rel="noreferrer"
+                tabIndex={-1}
+                onClick={(event) => event.stopPropagation()}
+              >
+                #{row.commit.pr}
+              </a>
+            )}
+            <a
+              className={LINK}
+              href={`${repoUrl}/commit/${row.commit.sha}`}
+              target="_blank"
+              rel="noreferrer"
+              tabIndex={-1}
+              onClick={(event) => event.stopPropagation()}
+            >
+              {row.commit.sha.slice(0, 8)}
+            </a>
+          </>
+        ) : (
+          <span className="text-[11px] text-muted">{row.commit ? '' : t.graph.uncommitted}</span>
+        )}
+      </span>
+    </li>
+  )
+}
 
 /** A run of linear migrations folded into one line. Opening it puts every one of them back. */
 export const FoldedRunRow = ({
@@ -164,6 +176,7 @@ export const FoldedRunRow = ({
   cursor: boolean
   onUnfold: () => void
 }) => {
+  const t = useT()
   const first = rows[0]
   const last = rows[rows.length - 1]
   return (
@@ -177,14 +190,12 @@ export const FoldedRunRow = ({
       onClick={onUnfold}
     >
       <span className="truncate text-xs">
-        <b className="font-medium text-text">{rows.length} linear migrations</b> folded
-        {first && last && (
-          <>
-            {' '}
-            · {last.name} to {first.name}
-          </>
-        )}
-        <span className="ml-2 text-accent">Show them</span>
+        <Rich
+          text={t.graph.folded}
+          bold="font-medium text-text"
+          slots={{ count: rows.length, from: last?.name, to: first?.name }}
+        />
+        <span className="ml-2 text-accent">{t.graph.showThem}</span>
       </span>
     </li>
   )
