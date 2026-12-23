@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
+
+The page in light, dark or the system's theme, and in English or French.
 
 - **The page has a light, a dark and a system theme.** It followed the system and nothing else. A
   switch now forces one or the other, set before the first paint so the page never flashes.
