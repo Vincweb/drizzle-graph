@@ -1,4 +1,5 @@
 import { cx } from '../../cx'
+import { useT } from '../../i18n'
 import { GraphLanes } from '../GraphLanes'
 import { TAG, badgeClass } from '../MigrationListRow'
 import { SAMPLE_ITEMS, SAMPLE_JOINS, SAMPLE_ROWS } from './sample'
@@ -14,6 +15,7 @@ const never = () => false
  * no click and is hidden from a screen reader, which has the same thing in words beside it.
  */
 export const HeroGraph = () => {
+  const t = useT()
   const heads = SAMPLE_ROWS.filter((row) => row.isHead)
 
   return (
@@ -25,15 +27,18 @@ export const HeroGraph = () => {
         <div className="flex items-center gap-3 border-b border-line bg-panel px-4 py-2.5 text-xs text-muted tabular-nums">
           <span className="font-mono text-text">drizzle</span>
           <span>
-            <b className="font-semibold text-[#ea580c]">{heads.length}</b> heads
+            <b className="font-semibold text-[#ea580c]">{heads.length}</b>{' '}
+            {t.words.heads(heads.length)}
           </span>
           <span className="hidden sm:inline">
-            <b className="font-semibold text-text">1</b> merge
+            <b className="font-semibold text-text">1</b> {t.words.merges(1)}
           </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-warn-line bg-warn-bg px-4 py-2 text-xs">
-          <b className="font-semibold">{heads.length} open heads</b>
+          <b className="font-semibold">
+            {heads.length} {t.words.openHeads(heads.length)}
+          </b>
           {heads.map((head) => (
             <span key={head.folder} className={CHIP}>
               {head.name}
@@ -73,12 +78,12 @@ export const HeroGraph = () => {
                 <span className="hidden min-w-0 flex-1 justify-end gap-[5px] overflow-hidden @sm:flex">
                   {row.badges.map((badge) => (
                     <span key={badge.kind} className={badgeClass(badge.kind)}>
-                      {badge.label}
+                      {t.badge(badge)}
                     </span>
                   ))}
                   {row.isMerge && (
                     <span className="truncate text-xs text-muted">
-                      joins {SAMPLE_JOINS.join(' + ')}
+                      {t.graph.joins(SAMPLE_JOINS.join(' + '))}
                     </span>
                   )}
                 </span>
@@ -98,9 +103,7 @@ export const HeroGraph = () => {
           </span>
         </div>
       </div>
-      <figcaption className="mt-3 text-center text-xs text-muted">
-        An example: two branches each added a migration, and nothing joins them yet.
-      </figcaption>
+      <figcaption className="mt-3 text-center text-xs text-muted">{t.welcome.example}</figcaption>
     </figure>
   )
 }

@@ -1,6 +1,7 @@
 /** The shapes the server sends and the client reads. Shared so neither side guesses. */
 
-export type Badge = { kind: string; label: string }
+/** What a migration's SQL does, one per kind of statement. `label` says it in English. */
+export type Badge = { kind: string; count: number; label: string }
 
 export type Commit = { sha: string; author: string; date: string; subject: string; pr: string }
 
@@ -55,6 +56,8 @@ export type GraphWarning = {
   folder: string
   /** What is wrong, written to follow the folder name. */
   message: string
+  /** The parent it is about: its id for `unresolved-parent`, its folder for `order`. */
+  parent?: string
 }
 
 export type Graph = {

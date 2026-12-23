@@ -1,6 +1,10 @@
 import { WELCOME_PATH } from '../../shared/routes'
+import { cx } from '../cx'
+import { useT } from '../i18n'
 import { Link } from './Link'
 import { LogoMark } from './Logo'
+import { Rich } from './Rich'
+import { Settings } from './Settings'
 import { HeroGraph } from './welcome/HeroGraph'
 import { Picker, type PickerProps } from './welcome/Picker'
 import { Catches, Promises, Ways } from './welcome/Pitch'
@@ -14,6 +18,7 @@ const REPOSITORY = 'https://github.com/Vincweb/drizzle-graph'
  * first in the page, since choosing a folder is what someone coming back is here to do.
  */
 export const Welcome = (props: PickerProps) => {
+  const t = useT()
   const version = props.dirs?.version
 
   return (
@@ -27,11 +32,18 @@ export const Welcome = (props: PickerProps) => {
           <LogoMark />
           <span className="text-[15px] font-semibold">drizzle-graph</span>
         </Link>
+        {/* The version and the link are in the footer too, so a narrow screen can do without. */}
         <span className="ml-auto flex items-center gap-4 text-xs text-muted">
-          {version && <span className="font-mono">v{version}</span>}
-          <a className={LINK} href={REPOSITORY} target="_blank" rel="noreferrer">
+          {version && <span className="hidden font-mono sm:inline">v{version}</span>}
+          <a
+            className={cx(LINK, 'hidden sm:inline')}
+            href={REPOSITORY}
+            target="_blank"
+            rel="noreferrer"
+          >
             GitHub
           </a>
+          <Settings />
         </span>
       </header>
 
@@ -39,17 +51,14 @@ export const Welcome = (props: PickerProps) => {
         <div className="grid items-start gap-x-12 gap-y-10 pt-4 pb-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.04fr)] lg:pt-8">
           <div className="min-w-0">
             <p className="m-0 w-fit rounded-full border border-line bg-panel px-3 py-1 text-xs text-muted">
-              For Drizzle Kit v1 migrations
+              {t.welcome.pill}
             </p>
             <h1 className="mt-5 mb-0 text-[32px] leading-[1.12] font-semibold tracking-tight sm:text-[40px]">
-              See your migration graph.{' '}
-              <span className="block text-accent">Keep it from forking.</span>
+              {t.welcome.headline}{' '}
+              <span className="block text-accent">{t.welcome.headlineAccent}</span>
             </h1>
             <p className="mt-4 mb-8 max-w-xl text-[15px] leading-relaxed text-muted">
-              Two branches can each add a migration, and Drizzle Kit takes both as long as they
-              commute. drizzle-graph draws what that leaves you with, like a{' '}
-              <code className="font-mono">git log</code> of your schema, and fails the pull request
-              that would leave your target branch with two heads.
+              <Rich text={t.welcome.lead} />
             </p>
             <Picker {...props} />
           </div>
@@ -75,7 +84,7 @@ export const Welcome = (props: PickerProps) => {
             target="_blank"
             rel="noreferrer"
           >
-            Changelog
+            {t.welcome.changelog}
           </a>
           <span aria-hidden="true">·</span>
           <a
@@ -84,13 +93,10 @@ export const Welcome = (props: PickerProps) => {
             target="_blank"
             rel="noreferrer"
           >
-            Drizzle migrations
+            {t.welcome.drizzleDocs}
           </a>
         </span>
-        <p className="m-0 max-w-xl leading-relaxed">
-          A community project, not affiliated with or endorsed by the Drizzle Team. The page is
-          served from your machine and fetches nothing from anywhere else.
-        </p>
+        <p className="m-0 max-w-xl leading-relaxed">{t.welcome.disclaimer}</p>
       </footer>
     </div>
   )

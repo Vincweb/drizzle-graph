@@ -1,17 +1,20 @@
 import { useEffect, useState } from 'react'
 import { cx } from '../cx'
+import { useT } from '../i18n'
 
 /** Copies a string, and says so for a moment: a click that changes nothing looks like a miss. */
 export const CopyButton = ({
   text,
-  label = 'Copy',
+  label,
   className,
 }: {
   /** What to copy, or how to work it out at the moment of the click. */
   text: string | (() => string)
+  /** What the button says; `Copy` when nothing is given. */
   label?: string
   className?: string
 }) => {
+  const t = useT()
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle')
 
   useEffect(() => {
@@ -38,7 +41,7 @@ export const CopyButton = ({
         )
       }}
     >
-      {state === 'copied' ? 'Copied' : state === 'failed' ? 'Copy failed' : label}
+      {state === 'copied' ? t.copied : state === 'failed' ? t.copyFailed : (label ?? t.copy)}
     </button>
   )
 }

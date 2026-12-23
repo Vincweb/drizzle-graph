@@ -1,16 +1,19 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { isPostgres, MERGE_HEADS, resolveConflicts } from '../../shared/commands'
 import { WELCOME_PATH } from '../../shared/routes'
 import type { Graph } from '../../shared/types'
+import { failureOf } from '../api'
 import { cx } from '../cx'
+import { useT } from '../i18n'
 import { CopyButton } from './CopyButton'
 import { Link } from './Link'
+import { Rich } from './Rich'
 
 const CHIP =
   'max-w-full cursor-pointer truncate rounded-md border border-warn-line bg-bg px-2 py-0.5 ' +
   'font-mono text-[11.5px] text-text hover:border-accent hover:text-accent'
 
-const Command = ({ label, command, note }: { label: string; command: string; note: ReactNode }) => (
+const Command = ({ label, command, note }: { label: string; command: string; note: string }) => (
   <div className="grid gap-x-3 gap-y-0.5 sm:grid-cols-[92px_1fr]">
     <b className="text-xs font-semibold">{label}</b>
     <span className="flex min-w-0 flex-wrap items-center gap-2">
@@ -35,15 +38,15 @@ export const StatusStrip = ({
   /** Put the cursor on a migration and bring it into view. */
   onJump: (folder: string) => void
 }) => {
+  const t = useT()
   const [open, setOpen] = useState(false)
 
   if (error)
     return (
       <div className="min-w-0 flex-none border-b border-warn-line bg-warn-bg px-5 py-2.5">
-        <b className="font-semibold">This folder cannot be read as a graph. </b>
-        {error.message}.{' '}
+        <Rich text={t.status.unreadable} slots={{ error: t.failure(failureOf(error)) }} />{' '}
         <Link to={WELCOME_PATH} className="text-accent hover:underline">
-          Pick another folder
+          {t.status.pickAnother}
         </Link>
       </div>
     )
@@ -60,27 +63,29 @@ export const StatusStrip = ({
       <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
         {forked && (
           <>
-            <b className="flex-none font-semibold">{graph.heads.length} open heads</b>
+            <b className="flex-none font-semibold">
+              {graph.heads.length} {t.words.openHeads(graph.heads.length)}
+            </b>
             {graph.heads.map((head) => (
               <button
                 key={head}
                 type="button"
                 className={CHIP}
-                title={`Go to ${head}`}
+                title={t.status.goTo(head)}
                 onClick={() => onJump(head)}
               >
                 {nameOf(head)}
               </button>
             ))}
-            <span className="hidden flex-none text-muted lg:inline">collapse them with</span>
+            <span className="hidden flex-none text-muted lg:inline">{t.status.collapseWith}</span>
             <code className="hidden min-w-0 truncate font-mono lg:inline">{MERGE_HEADS}</code>
-            <CopyButton text={MERGE_HEADS} label="Copy the command" />
+            <CopyButton text={MERGE_HEADS} label={t.copyCommand} />
           </>
         )}
         {warnings.length > 0 && (
           <span className={cx('flex-none', forked && 'text-muted')}>
             {forked && '· '}
-            {warnings.length} {warnings.length === 1 ? 'warning' : 'warnings'}
+            {warnings.length} {t.words.warnings(warnings.length)}
           </span>
         )}
         <button
@@ -89,7 +94,7 @@ export const StatusStrip = ({
           className="ml-auto flex-none cursor-pointer border-0 bg-transparent p-0 text-muted underline decoration-warn-line hover:text-accent"
           onClick={() => setOpen((value) => !value)}
         >
-          {open ? 'Hide details' : 'Details'}
+          {open ? t.status.hideDetails : t.status.details}
         </button>
       </div>
 
@@ -98,23 +103,17 @@ export const StatusStrip = ({
           {forked && (
             <>
               <p className="m-0">
-                Each open head is a migration nothing comes after. With more than one, the folder
-                describes two histories at once — and <code>drizzle-kit check</code> stays green on
-                that as long as the branches commute.
+                <Rich text={t.status.explain} />
               </p>
               <Command
-                label="Collapse them"
+                label={t.status.collapse}
                 command={MERGE_HEADS}
-                note="Writes an empty migration whose prevIds are every open head."
+                note={t.status.collapseNote}
               />
               <Command
-                label="If it refuses"
+                label={t.status.refuses}
                 command={resolveConflicts(graph.dialect)}
-                note={
-                  isPostgres(graph.dialect)
-                    ? 'The branches conflict. This deletes their migrations and generates one from the schema: only when no shared database ran them.'
-                    : 'The branches conflict: give the merge migration the SQL that reconciles them.'
-                }
+                note={isPostgres(graph.dialect) ? t.status.refusesPostgres : t.status.refusesOther}
               />
             </>
           )}
@@ -129,7 +128,7 @@ export const StatusStrip = ({
                   >
                     {warning.folder}
                   </button>{' '}
-                  <span className="break-words">{warning.message}</span>
+                  <span className="break-words">{t.warning(warning)}</span>
                 </li>
               ))}
             </ul>

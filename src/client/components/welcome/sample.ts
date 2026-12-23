@@ -12,7 +12,7 @@ type Marks = Partial<Pick<MigrationRow, 'isHead' | 'isMerge' | 'isFork'>>
 const row = (
   folder: string,
   shape: Shape,
-  badges: [kind: string, label: string][],
+  badges: [kind: string, count: number, label: string][],
   marks: Marks = {},
 ): MigrationRow => ({
   folder,
@@ -25,7 +25,7 @@ const row = (
   phantom: false,
   hasSql: true,
   statementCount: badges.length,
-  badges: badges.map(([kind, label]) => ({ kind, label })),
+  badges: badges.map(([kind, count, label]) => ({ kind, count, label })),
   tables: [],
   commit: null,
   onTrunk: shape.lane === 0,
@@ -43,8 +43,8 @@ export const SAMPLE_ROWS: MigrationRow[] = [
     '20260220161500_drop_legacy_wishlist',
     { lane: 0, incoming: [], outgoing: [0], passThrough: [] },
     [
-      ['table-', '−1 table'],
-      ['column-', '−1 col'],
+      ['table-', 1, '−1 table'],
+      ['column-', 1, '−1 col'],
     ],
     { isHead: true },
   ),
@@ -52,8 +52,8 @@ export const SAMPLE_ROWS: MigrationRow[] = [
     '20260219093000_add_customer_notes',
     { lane: 1, incoming: [], outgoing: [0], passThrough: [0] },
     [
-      ['table', '+1 table'],
-      ['index+', '+1 index'],
+      ['table', 1, '+1 table'],
+      ['index+', 1, '+1 index'],
     ],
     { isHead: true },
   ),
@@ -61,14 +61,14 @@ export const SAMPLE_ROWS: MigrationRow[] = [
     '20260216110000_reviews_rename_body',
     trunk,
     [
-      ['rename', '1 rename'],
-      ['trigger', '1 trigger'],
+      ['rename', 1, '1 rename'],
+      ['trigger', 1, '1 trigger'],
     ],
     { isFork: true },
   ),
   row('20260209150000_backfill_customer_names', trunk, [
-    ['column+', '+1 col'],
-    ['data', '1 data stmt'],
+    ['column+', 1, '+1 col'],
+    ['data', 1, '1 data stmt'],
   ]),
   row(
     '20260202113000_merge_migration_heads',
@@ -77,25 +77,25 @@ export const SAMPLE_ROWS: MigrationRow[] = [
     { isMerge: true },
   ),
   row('20260130175000_billing_invoices', { ...trunk, passThrough: [1] }, [
-    ['table', '+2 tables'],
-    ['index+', '+1 index'],
+    ['table', 2, '+2 tables'],
+    ['index+', 1, '+1 index'],
   ]),
   row('20260129144500_add_inventory', { lane: 1, incoming: [1], outgoing: [0], passThrough: [0] }, [
-    ['table', '+1 table'],
-    ['column+', '+1 col'],
+    ['table', 1, '+1 table'],
+    ['column+', 1, '+1 col'],
   ]),
   row(
     '20260127090000_product_search_index',
     trunk,
     [
-      ['extension', '1 extension'],
-      ['index+', '+1 index'],
+      ['extension', 1, '1 extension'],
+      ['index+', 1, '+1 index'],
     ],
     { isFork: true },
   ),
   row('20260112094500_init', { lane: 0, incoming: [0], outgoing: [], passThrough: [] }, [
-    ['table', '+4 tables'],
-    ['index+', '+2 indexes'],
+    ['table', 4, '+4 tables'],
+    ['index+', 2, '+2 indexes'],
   ]),
 ]
 

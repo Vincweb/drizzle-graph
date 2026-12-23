@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- **The page has a light, a dark and a system theme.** It followed the system and nothing else. A
+  switch now forces one or the other, set before the first paint so the page never flashes.
+- **The page speaks French.** It starts in French in a browser set to French, in English
+  in any other, and a switch changes it. The terminal, and what the page quotes from it, stay in
+  English.
+- Both switches are at the top of the welcome page and at the foot of a graph. The browser
+  remembers them, and the tabs already open follow.
+- The bar at the foot of a graph runs under the side panel, so opening a migration no longer
+  squeezes it, and a narrow window has it too.
+- When the server has stopped, the page says so instead of the browser's `Failed to fetch`.
+- `buildGraph()` and `GET /api/graph` say a little more: each badge carries its `count`, and a
+  warning about a parent names it in `parent`. A refused request carries a `kind`.
+
 ## 0.4.0
 
 A guard that cannot pass without having looked, the graph in the terminal, and a page that is

@@ -1,51 +1,41 @@
 @import 'tailwindcss';
 @source './';
 
-/* The palette the whole page reads from, light first. */
+/*
+ * The palette the whole page reads from. A colour that changes with the theme carries both values,
+ * light first, and `color-scheme` on the root picks one: the system's, or the one the page was
+ * asked for.
+ */
 @theme {
-  --color-bg: #fbfbfd;
-  --color-panel: #ffffff;
-  --color-line: #e3e5ea;
-  --color-text: #16181d;
-  --color-muted: #6b7280;
+  --color-bg: light-dark(#fbfbfd, #0e1013);
+  --color-panel: light-dark(#ffffff, #16191e);
+  --color-line: light-dark(#e3e5ea, #262b33);
+  --color-text: light-dark(#16181d, #e6e8ec);
+  --color-muted: light-dark(#6b7280, #8b93a1);
   --color-accent: #3b82f6;
-  --color-warn-bg: #fff7ed;
-  --color-warn-line: #fdba74;
-  --color-ok-bg: #f0fdf4;
-  --color-ok-line: #86efac;
-  --color-code-bg: #f6f7f9;
-  --color-sql-keyword: #7c3aed;
-  --color-sql-string: #0f766e;
-  --color-sql-name: #1d4ed8;
-  --color-sql-number: #b45309;
+  --color-warn-bg: light-dark(#fff7ed, #2a1c0c);
+  --color-warn-line: light-dark(#fdba74, #7c4a12);
+  --color-ok-bg: light-dark(#f0fdf4, #0d1f14);
+  --color-ok-line: light-dark(#86efac, #1f5133);
+  --color-code-bg: light-dark(#f6f7f9, #101318);
+  --color-sql-keyword: light-dark(#7c3aed, #c4a5ff);
+  --color-sql-string: light-dark(#0f766e, #7dd3a8);
+  --color-sql-name: light-dark(#1d4ed8, #8ab8ff);
+  --color-sql-number: light-dark(#b45309, #f0b775);
 
   --font-sans: ui-sans-serif, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, monospace;
 }
 
-/* Same tokens, dark. Declared after @theme so these win. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-bg: #0e1013;
-    --color-panel: #16191e;
-    --color-line: #262b33;
-    --color-text: #e6e8ec;
-    --color-muted: #8b93a1;
-    --color-warn-bg: #2a1c0c;
-    --color-warn-line: #7c4a12;
-    --color-ok-bg: #0d1f14;
-    --color-ok-line: #1f5133;
-    --color-code-bg: #101318;
-    --color-sql-keyword: #c4a5ff;
-    --color-sql-string: #7dd3a8;
-    --color-sql-name: #8ab8ff;
-    --color-sql-number: #f0b775;
-  }
-}
-
 @layer base {
   :root {
     color-scheme: light dark;
+  }
+  :root[data-theme='light'] {
+    color-scheme: light;
+  }
+  :root[data-theme='dark'] {
+    color-scheme: dark;
   }
 
   html,

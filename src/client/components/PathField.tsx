@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
 import { graphPath } from '../../shared/routes'
+import { failureOf } from '../api'
 import { cx } from '../cx'
+import { useT } from '../i18n'
 import { useBrowse } from '../queries'
 import { navigate } from '../router'
 import { Link } from './Link'
@@ -30,6 +32,7 @@ const FolderIcon = () => (
  * filters it.
  */
 export const PathField = () => {
+  const t = useT()
   const [typed, setTyped] = useState('')
   const [open, setOpen] = useState(false)
   const input = useRef<HTMLInputElement>(null)
@@ -88,7 +91,7 @@ export const PathField = () => {
           placeholder="packages/db/drizzle"
           spellCheck={false}
           autoComplete="off"
-          aria-label="Path to a migrations folder"
+          aria-label={t.path.label}
           aria-expanded={open}
           className="min-w-0 flex-1 rounded-[7px] border border-line bg-bg px-2.5 py-1.5 font-mono text-text"
         />
@@ -100,14 +103,14 @@ export const PathField = () => {
             setOpen((shown) => !shown)
             input.current?.focus()
           }}
-          aria-label={open ? 'Hide the folders' : 'Browse the folders'}
+          aria-label={open ? t.path.hideFolders : t.path.browseFolders}
           className={cx(BUTTON, 'flex items-center gap-1.5', open && 'text-accent')}
         >
           <FolderIcon />
-          Browse
+          {t.path.browse}
         </button>
         <button type="submit" className={BUTTON} disabled={!typed.trim()}>
-          Open
+          {t.path.open}
         </button>
       </form>
 
@@ -120,11 +123,11 @@ export const PathField = () => {
         >
           <li className="flex items-center gap-2 px-2 py-1.5 text-xs text-muted">
             <span className="min-w-0 flex-1 truncate font-mono">
-              {listing.data?.path ?? (listing.isPending ? 'Reading…' : '')}
+              {listing.data?.path ?? (listing.isPending ? t.path.reading : '')}
             </span>
             <button
               type="button"
-              aria-label="Hide the folders"
+              aria-label={t.path.hideFolders}
               onClick={() => setOpen(false)}
               className="flex-none cursor-pointer border-0 bg-transparent text-base text-muted hover:text-text"
             >
@@ -132,11 +135,11 @@ export const PathField = () => {
             </button>
           </li>
 
-          {listing.isPending && <li className="px-2 py-1.5 text-muted italic">Reading…</li>}
+          {listing.isPending && <li className="px-2 py-1.5 text-muted italic">{t.path.reading}</li>}
 
           {listing.error && (
             <li className="px-2 py-1.5 text-muted">
-              Could not list that folder: {listing.error.message}
+              {t.path.failed(t.failure(failureOf(listing.error)))}
             </li>
           )}
 
@@ -147,14 +150,14 @@ export const PathField = () => {
                 className="w-full cursor-pointer rounded px-2 py-1.5 text-left text-muted hover:bg-bg"
                 onClick={up}
               >
-                ‹ up
+                {t.path.up}
               </button>
             </li>
           )}
 
           {listing.data && entries.length === 0 && (
             <li className="px-2 py-1.5 text-muted italic">
-              {fragment ? `Nothing here starts with “${fragment}”.` : 'No folder in here.'}
+              {fragment ? t.path.noMatch(fragment) : t.path.noFolder}
             </li>
           )}
 
@@ -171,13 +174,13 @@ export const PathField = () => {
               {entry.migrations > 0 && (
                 <>
                   <span className="flex-none text-xs text-muted tabular-nums">
-                    {entry.migrations} {entry.migrations === 1 ? 'migration' : 'migrations'}
+                    {entry.migrations} {t.words.migrations(entry.migrations)}
                   </span>
                   <Link
                     to={graphPath(entry.label)}
                     className="flex-none rounded border border-line px-2 py-0.5 text-xs text-accent no-underline hover:border-accent"
                   >
-                    Open
+                    {t.path.open}
                   </Link>
                 </>
               )}

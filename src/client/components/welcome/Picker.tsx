@@ -1,8 +1,11 @@
 import { graphPath } from '../../../shared/routes'
-import type { DirsPayload, MigrationDirCandidate } from '../../../shared/types'
+import type { DirsPayload } from '../../../shared/types'
+import { failureOf } from '../../api'
 import { cx } from '../../cx'
+import { useT } from '../../i18n'
 import { Link } from '../Link'
 import { PathField } from '../PathField'
+import { Rich } from '../Rich'
 import { Spinner } from '../Spinner'
 
 export type PickerProps = {
@@ -14,12 +17,6 @@ export type PickerProps = {
   looking: boolean
 }
 
-const SOURCE: Record<MigrationDirCandidate['source'], string> = {
-  'drizzle.config': 'from drizzle.config',
-  disk: 'found on disk',
-  default: 'started on this one',
-}
-
 const PILL = 'flex-none rounded-full border px-[7px] py-px text-[11px]'
 
 /**
@@ -28,13 +25,14 @@ const PILL = 'flex-none rounded-full border px-[7px] py-px text-[11px]'
  * a link to its own graph, so it can be opened in another tab.
  */
 export const Picker = ({ dirs, error, onLookAgain, looking }: PickerProps) => {
+  const t = useT()
   const candidates = dirs?.candidates ?? []
 
   return (
     <section id="open" aria-labelledby="open-title" className="scroll-mt-6">
       <div className="mb-2 flex items-center gap-3">
         <h2 id="open-title" className="m-0 text-sm font-semibold">
-          Open a migrations folder
+          {t.picker.title}
         </h2>
         <button
           type="button"
@@ -43,7 +41,7 @@ export const Picker = ({ dirs, error, onLookAgain, looking }: PickerProps) => {
           className="flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-muted hover:text-accent disabled:cursor-default"
         >
           {looking && <Spinner className="size-3" />}
-          {looking ? 'Looking…' : 'Look again'}
+          {looking ? t.picker.looking : t.picker.lookAgain}
         </button>
       </div>
 
@@ -65,22 +63,22 @@ export const Picker = ({ dirs, error, onLookAgain, looking }: PickerProps) => {
                   {candidate.label}
                 </span>
                 <span className={cx(PILL, 'border-line bg-code-bg text-muted')}>
-                  {SOURCE[candidate.source]}
+                  {t.picker.sources[candidate.source]}
                 </span>
                 {/* Said before the folder is opened: which of these needs looking at. */}
                 {candidate.heads === null ? (
                   <span className={cx(PILL, 'border-warn-line bg-warn-bg text-text')}>
-                    unreadable snapshot
+                    {t.picker.unreadable}
                   </span>
                 ) : (
                   candidate.heads > 1 && (
                     <span className={cx(PILL, 'border-warn-line bg-warn-bg text-text')}>
-                      {candidate.heads} open heads
+                      {candidate.heads} {t.words.openHeads(candidate.heads)}
                     </span>
                   )
                 )}
                 <span className="flex-none text-muted tabular-nums">
-                  {candidate.migrations} {candidate.migrations === 1 ? 'migration' : 'migrations'}
+                  {candidate.migrations} {t.words.migrations(candidate.migrations)}
                 </span>
               </Link>
             </li>
@@ -90,33 +88,30 @@ export const Picker = ({ dirs, error, onLookAgain, looking }: PickerProps) => {
 
       {dirs && candidates.length === 0 && (
         <p className="mt-0 mb-4 rounded-lg border border-warn-line bg-warn-bg px-3 py-2.5">
-          Nothing found here. Generate a migration with <code>drizzle-kit generate</code>, or type
-          the path below — a Drizzle Kit v1 folder holds one directory per migration, each with a{' '}
-          <code>snapshot.json</code>.
+          <Rich text={t.picker.nothing} />
         </p>
       )}
 
       <h3 className="m-0 mb-2 text-xs font-medium text-muted">
-        {candidates.length > 0 ? 'Or open one by path' : 'Open one by path'}
+        {candidates.length > 0 ? t.picker.orByPath : t.picker.byPath}
       </h3>
       <PathField />
 
       {error && (
         <p className="mt-4 mb-0 rounded-lg border border-warn-line bg-warn-bg px-3 py-2.5">
-          Could not look for migrations folders: {error.message}
+          {t.picker.failed(t.failure(failureOf(error)))}
         </p>
       )}
 
       <p className="mt-4 mb-0 text-xs text-muted">
         {dirs ? (
-          <>
-            Looking under <code className="font-mono break-all text-text">{dirs.root}</code>. A
-            Drizzle config is read as text to find its{' '}
-            <code className="font-mono text-text">out</code> — never executed, so nothing in your{' '}
-            <code className="font-mono text-text">.env</code> is touched.
-          </>
+          <Rich
+            text={t.picker.lookingUnder}
+            code="font-mono text-text"
+            slots={{ root: <code className="font-mono break-all text-text">{dirs.root}</code> }}
+          />
         ) : (
-          'Looking for migrations folders…'
+          t.picker.lookingFor
         )}
       </p>
     </section>

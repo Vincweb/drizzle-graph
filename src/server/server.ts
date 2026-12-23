@@ -18,7 +18,8 @@ import { DEV_CLIENT, MISSING_CLIENT, clientIsBuilt, devPage, serveClientFile } f
 type Scanner = ReturnType<typeof createScanner>
 
 /** Either the folder a request asked for, or the status to answer instead. */
-type Target = { scanner: Scanner } | { status: number; error: string }
+type Target =
+  { scanner: Scanner } | { status: number; error: string; kind?: string; folders?: string[] }
 
 const json = (response: http.ServerResponse, payload: unknown, status = 200) => {
   response.writeHead(status, {
@@ -100,6 +101,8 @@ export const serveMigrationGraph = ({
         return {
           status: 400,
           error: `no migration folder at ${asked} — expected one holding snapshot.json files`,
+          kind: 'no-migrations',
+          folders: [asked],
         }
       return { scanner: createScanner({ migrationsDir: resolved }) }
     }
@@ -194,7 +197,7 @@ export const serveMigrationGraph = ({
 
       if (url.pathname === '/api/browse') {
         const listing = browseDirectories(root, url.searchParams.get('path') ?? '')
-        if (!listing) json(response, { error: 'no such directory' }, 400)
+        if (!listing) json(response, { error: 'no such directory', kind: 'no-directory' }, 400)
         else json(response, listing)
         return
       }
@@ -221,7 +224,8 @@ export const serveMigrationGraph = ({
 
         const target = scannerFor(url)
         if (!('scanner' in target)) {
-          json(response, { error: target.error }, target.status)
+          const { status, ...refusal } = target
+          json(response, refusal, status)
           return
         }
         const { scanner } = target
@@ -237,7 +241,8 @@ export const serveMigrationGraph = ({
         if (url.pathname === '/api/migration') {
           const folder = url.searchParams.get('folder') ?? ''
           const sql = scanner.readMigrationSql(folder)
-          if (sql === null) json(response, { error: 'unknown migration folder' }, 404)
+          if (sql === null)
+            json(response, { error: 'unknown migration folder', kind: 'no-migration' }, 404)
           else json(response, { folder, sql })
           return
         }
