@@ -1,5 +1,111 @@
 # Changelog
 
+## Unreleased
+
+### The welcome page
+
+- **`/` presents the tool, not just a list of folders.** A headline and what it is for, then an
+  example graph drawn through the real lanes component, with the strip a forked graph gets and
+  the verdict the guard prints for it.
+- The folder picker is still the first thing on the page, beside that example: nothing about
+  finding and opening a folder changed.
+- Under it: the two situations nothing else in the toolchain shows (a fork that stays green, a
+  parent no folder declares), then the three commands — the page with its keyboard, `check` and
+  `log` with their real output, and a CI step to copy.
+- The page fetches nothing from outside the server, and says who makes it: a community project,
+  not affiliated with the Drizzle Team.
+
+### Comfort
+
+- **The page follows the folder.** The server watches it (`GET /api/events?dir=`, a stream of
+  `change` events), so a generated migration, a commit or a checkout shows up without a click.
+  The button reads `Watching the folder`; where watching is not possible it is `Rescan` again.
+- Long linear runs fold into one line on a graph of more than two dozen migrations. Whatever is
+  open, matched by the filter, named by a check or warned about never folds.
+- The picker flags a folder with more than one open head, or with a snapshot it cannot read.
+  Candidates carry `heads`.
+- The header stays on one line on a narrow screen, and the mark sits on a dark chip, so it no
+  longer disappears on the light theme.
+- Ctrl-C ends open event streams instead of waiting on them.
+- A row drops its columns by the width of the list, not of the window, so nothing is cut when the
+  side panel takes half of it.
+
+### A migration, and the check
+
+- The panel of a migration shows its parents and children as buttons that open them, steps to the
+  newer and the older one, copies a link to it, and lists its objects. The SQL is coloured and has
+  a copy button. A merge with no SQL, an empty file and a missing `migration.sql` each say which
+  they are.
+- The check panel answers two questions together: is the graph forked, and do its branches agree.
+  A green `drizzle-kit check` on a forked graph is said to be exactly that.
+- A check says what ran: which `drizzle-kit`, its version, from where, how long, the exit code.
+- **A check no longer downloads anything on its own.** With no drizzle-kit installed near the
+  folder it used to run `npx -y drizzle-kit` silently; it now runs nothing, says so, and offers a
+  button that names the download. `CheckPayload` carries `runner` and `needsNpx`.
+- The migrations a check names are links to their rows, and stay lit in the graph while the rest
+  steps back.
+
+### The terminal
+
+- `drizzle-graph check` draws the fork it found, from the open heads down to the migration they
+  parted at, then the two commands to run: the one that collapses them and the one for when
+  drizzle-kit refuses.
+- `drizzle-graph check --base <ref>` says which heads are already on that git ref and which this
+  branch adds. A ref git cannot read — a shallow checkout — is a warning, and never changes the
+  verdict.
+- `drizzle-graph log` prints the graph, `git log --graph` style, with the summary of each
+  migration. Long linear runs fold into one line on a large graph; `--all` opens them.
+- `--json` prints the verdict (`check`) or the graph (`log`) as one JSON document on stdout.
+- Under GitHub Actions the guard also prints `::error` and `::warning` annotations, each pinned
+  to the `snapshot.json` it is about.
+- Colour only where a person reads it: a terminal, never a pipe, and never under `NO_COLOR`.
+- An option that does nothing where it is typed — `--strict` with `log`, `--json` when serving —
+  is refused like one that does not exist.
+- `logMigrationGraph()` and `guardReport()` are exported.
+
+### The graph
+
+- The trunk keeps lane 0. It is the longest chain from a head down to a first migration, and it
+  no longer changes lane and colour with the name of the newest folder: every other line is a
+  branch off it or a merge into it. A branch drawn before the trunk has reached its parent keeps a
+  lane of its own down to that parent, instead of running into whatever sat above it. Rows carry
+  `onTrunk`.
+- One status strip replaces the stack of banners. It names the open heads — click one to go to
+  it — and copies the command that collapses them; `Details` opens the explanation, the command
+  for when drizzle-kit refuses, and the warnings, each a link to its migration.
+- The keyboard works: `↑` `↓` (or `j` `k`) move, `↵` opens, `/` filters, `h` goes to the next
+  head, `c` runs the check, `esc` closes. The keys are listed under the list.
+- The filter says how many migrations it matches, `↵` goes to the next one, and the lanes dim
+  with their rows. It matches the author too.
+- The open migration and the filter are in the URL (`&m=`, `&q=`): a link to one migration opens
+  on it.
+- The name column is wider and shows the full folder name on hover. A fork point is tagged
+  `fork`, and a merge says which branches it joins.
+
+### The guard
+
+A guard that says "all good" has to have looked. Three things that used to pass now fail.
+
+- Options are strict. One it does not know stops the command with exit 2 and the option that was
+  probably meant — `--chek` used to be ignored, which started the server in a CI job and left it
+  hanging. `--dir=<path>` and a bare `drizzle-graph <path>` name the folder too, where both used to
+  fall back to `./drizzle` without a word.
+- `drizzle-graph check` is the guard as a command; `--check` and `-c` still work.
+- Exit codes tell a verdict from the lack of one: `0` one head, `1` more than one, `2` nothing
+  could be checked. A folder holding no migration exits 2 — it printed `✓ … single head: none`
+  and exited 0, so a wrong path passed. `--allow-empty` is for a project before its first
+  migration.
+- Without `--dir`, the folder is the `out` of the `drizzle.config.*` in the working directory,
+  read as text, before `./drizzle`.
+- A snapshot git left conflict markers in, one that is not JSON, and a cycle are each named in a
+  sentence, where there was a stack trace. Two folders declaring the same snapshot id are refused.
+  The page gets the same sentence, on a `422`.
+- New warnings: a snapshot without its `migration.sql`, and a folder that sorts before its parent.
+  Like a parent no folder declares, they do not fail the guard unless `--strict` is passed.
+- A migration whose second parent is one no folder declares is no longer tagged `merge`.
+- `inspectMigrations()` returns the verdict without printing it, and `GraphError` is what a folder
+  that cannot be read throws. Rows carry `children`, `isFork` and `hasSql`, the graph `warnings`.
+
 ## 0.3.0
 
 Caught up with drizzle-kit 1.0.0-rc.5 and rc.6.

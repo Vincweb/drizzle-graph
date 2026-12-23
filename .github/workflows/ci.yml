@@ -23,8 +23,16 @@ jobs:
       - run: pnpm build
       - name: Smoke-test the built CLI on the fixtures
         run: |
+          node dist/cli.js check test/fixtures/single-head
           node dist/cli.js --dir test/fixtures/single-head --check
-          if node dist/cli.js --dir test/fixtures/two-heads --check; then
-            echo "expected a non-zero exit on the two-head fixture"
-            exit 1
-          fi
+          expect() {
+            want=$1; shift
+            got=0; node dist/cli.js "$@" || got=$?
+            if [ "$got" != "$want" ]; then
+              echo "expected exit $want from: drizzle-graph $*, got $got"
+              exit 1
+            fi
+          }
+          expect 1 check test/fixtures/two-heads
+          expect 2 check test/fixtures/nope
+          expect 2 --chek --dir test/fixtures/single-head

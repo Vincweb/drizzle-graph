@@ -1,3 +1,4 @@
+import fs from 'fs'
 import http from 'http'
 import type { AddressInfo } from 'net'
 import path from 'path'
@@ -6,11 +7,12 @@ import { openInBrowser, pageOrigin } from './browser'
 import {
   browseDirectories,
   canonicalDir,
+  countHeads,
   countMigrations,
   discoverMigrationDirs,
   isMigrationDir,
 } from './discover'
-import { createScanner } from './scan'
+import { createScanner, GraphError } from './scan'
 import { DEV_CLIENT, MISSING_CLIENT, clientIsBuilt, devPage, serveClientFile } from './static'
 
 type Scanner = ReturnType<typeof createScanner>
@@ -27,7 +29,12 @@ const json = (response: http.ServerResponse, payload: unknown, status = 200) => 
 }
 
 /** The routes that read a migrations folder, and therefore need one named. */
-const GRAPH_ROUTES = ['/api/graph', '/api/migration', '/api/check']
+const GRAPH_ROUTES = ['/api/graph', '/api/migration', '/api/check', '/api/events']
+
+/** Saving a migration writes several files; one event for the lot is what the page wants. */
+const SETTLE_MS = 120
+/** A comment line now and then, so a proxy in between does not take the silence for a dead line. */
+const HEARTBEAT_MS = 25_000
 
 /**
  * Whether a request comes from somewhere other than the page itself. Browsers say where in
@@ -110,9 +117,66 @@ export const serveMigrationGraph = ({
         label: canonicalDir(root, startupDir),
         source: 'default' as const,
         migrations: countMigrations(startupDir),
+        heads: countHeads(startupDir),
       },
       ...found,
     ]
+  }
+
+  /** The event streams that are open, each with how to end it. */
+  const streams = new Set<() => void>()
+
+  /**
+   * Tells a page when its folder changes, so the graph follows the disk without a Rescan. It is a
+   * stream of `change` events and nothing else: what changed is read again through the usual
+   * routes. No CORS header here either — and it is refused to other pages, which could not read
+   * it but would each leave a watcher running.
+   */
+  const streamChanges = (scanner: Scanner, response: http.ServerResponse) => {
+    const watchers: fs.FSWatcher[] = []
+    let settle: NodeJS.Timeout | undefined
+    const changed = () => {
+      clearTimeout(settle)
+      settle = setTimeout(() => response.write('event: change\ndata: {}\n\n'), SETTLE_MS)
+    }
+
+    try {
+      watchers.push(fs.watch(scanner.migrationsDir, { recursive: true }, changed))
+      // Commits and checkouts change what a row says without touching the folder.
+      const log = scanner.gitActivityLog()
+      if (log) watchers.push(fs.watch(log, changed))
+    } catch (error) {
+      for (const watcher of watchers) watcher.close()
+      json(
+        response,
+        {
+          error: `cannot watch this folder: ${error instanceof Error ? error.message : 'unsupported'}`,
+        },
+        501,
+      )
+      return
+    }
+
+    response.writeHead(200, {
+      'content-type': 'text/event-stream; charset=utf-8',
+      'cache-control': 'no-store',
+      connection: 'keep-alive',
+    })
+    response.write(': watching\n\n')
+    const heartbeat = setInterval(() => response.write(': still here\n\n'), HEARTBEAT_MS)
+
+    const end = () => {
+      if (!streams.delete(end)) return
+      clearTimeout(settle)
+      clearInterval(heartbeat)
+      for (const watcher of watchers) watcher.close()
+      response.end()
+    }
+    streams.add(end)
+    // A watcher that fails — the folder was removed — ends the stream; the page falls back to
+    // its Rescan button.
+    for (const watcher of watchers) watcher.on('error', end)
+    response.on('close', end)
   }
 
   const server = http.createServer((request, response) => {
@@ -150,6 +214,10 @@ export const serveMigrationGraph = ({
           json(response, { error: 'a check only runs for the page it belongs to' }, 403)
           return
         }
+        if (url.pathname === '/api/events' && isForeign(request)) {
+          json(response, { error: 'a folder is only watched for the page it belongs to' }, 403)
+          return
+        }
 
         const target = scannerFor(url)
         if (!('scanner' in target)) {
@@ -162,6 +230,10 @@ export const serveMigrationGraph = ({
           json(response, scanner.buildGraph())
           return
         }
+        if (url.pathname === '/api/events') {
+          streamChanges(scanner, response)
+          return
+        }
         if (url.pathname === '/api/migration') {
           const folder = url.searchParams.get('folder') ?? ''
           const sql = scanner.readMigrationSql(folder)
@@ -169,7 +241,8 @@ export const serveMigrationGraph = ({
           else json(response, { folder, sql })
           return
         }
-        json(response, scanner.runDrizzleCheck())
+        // `npx=1` is the page saying the person agreed to a download; nothing else sets it.
+        json(response, scanner.runDrizzleCheck({ allowNpx: url.searchParams.get('npx') === '1' }))
         return
       }
 
@@ -196,6 +269,12 @@ export const serveMigrationGraph = ({
       // gets the entry HTML and the client reads the URL from there.
       serveClientFile('/', response)
     } catch (error) {
+      // A folder that cannot be read as a graph is the folder's problem, and the message says
+      // which file: the page shows it, and the terminal is spared a stack that names none.
+      if (error instanceof GraphError) {
+        json(response, { error: error.message, kind: error.kind, folders: error.folders }, 422)
+        return
+      }
       console.error(error)
       json(response, { error: error instanceof Error ? error.message : 'unexpected error' }, 500)
     }
@@ -247,8 +326,15 @@ export const serveMigrationGraph = ({
 
   server.listen(port, host)
 
+  // An event stream never ends on its own, and `close` waits for every connection: without this
+  // Ctrl-C would hang for as long as a tab is open.
+  server.on('close', () => {
+    for (const end of [...streams]) end()
+  })
   const shutdown = () => {
+    for (const end of [...streams]) end()
     server.close(() => process.exit(0))
+    server.closeAllConnections()
   }
   process.on('SIGINT', shutdown)
   process.on('SIGTERM', shutdown)

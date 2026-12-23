@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict'
-import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 import { createScanner } from '../src/server/scan'
-
-const fixture = (name: string) => fileURLToPath(new URL(`fixtures/${name}`, import.meta.url))
+import { fixture, writeMigrations } from './helpers/folders'
 
 const graphOf = (name: string) => createScanner({ migrationsDir: fixture(name) }).buildGraph()
 
@@ -101,4 +99,80 @@ test('a folder drizzle-kit 1.0.0-rc.6 wrote reads the same, nil-UUID root includ
     '20261214225835_add_users_name',
   ])
   assert.deepEqual(graph.rows.at(-1)?.parentFolders, [], 'and adds no phantom row above init')
+})
+
+/**
+ * A main line of six, a side branch merged back into it, and an open branch whose folder is the
+ * newest of all:
+ *
+ *   01 ─ 02 ─ 03 ─ 04 ─ 06 (merge) ─ 07
+ *         ╰─ 05 ──────╯
+ *              03 ─ 08 (open)
+ */
+const forkedAndMerged = () =>
+  createScanner({
+    migrationsDir: writeMigrations([
+      ['20260101000000_init', []],
+      ['20260102000000_users', ['20260101000000_init']],
+      ['20260103000000_posts', ['20260102000000_users']],
+      ['20260104000000_comments', ['20260103000000_posts']],
+      ['20260105000000_side_tags', ['20260102000000_users']],
+      // The side branch is listed first: the order of prevIds decides nothing.
+      ['20260106000000_merge', ['20260105000000_side_tags', '20260104000000_comments']],
+      ['20260107000000_likes', ['20260106000000_merge']],
+      ['20260108000000_open_branch', ['20260103000000_posts']],
+    ]),
+  }).buildGraph()
+
+test('the trunk is the longest chain, and keeps lane 0 from the first migration to its head', () => {
+  const graph = forkedAndMerged()
+  const lanes = Object.fromEntries(graph.rows.map((row) => [row.name, row.lane]))
+  assert.deepEqual(lanes, {
+    'open branch': 1,
+    likes: 0,
+    merge: 0,
+    'side tags': 2,
+    comments: 0,
+    posts: 0,
+    users: 0,
+    init: 0,
+  })
+  assert.deepEqual(
+    graph.rows.filter((row) => row.onTrunk).map((row) => row.name),
+    ['likes', 'merge', 'comments', 'posts', 'users', 'init'],
+  )
+})
+
+test('a branch joins the trunk where its parent is drawn, not on the line above it', () => {
+  const graph = forkedAndMerged()
+  const row = (name: string) => graph.rows.find((candidate) => candidate.name === name)
+
+  // The open branch is the newest folder, so it is drawn before the trunk has reached `posts`:
+  // it keeps a lane of its own all the way down rather than running into `likes`.
+  assert.deepEqual(row('open branch')?.outgoing, [1])
+  assert.deepEqual(row('posts')?.incoming, [0, 1])
+
+  assert.deepEqual(row('merge')?.outgoing, [2, 0], 'the merge reaches its side branch on lane 2')
+  assert.deepEqual(row('users')?.incoming, [0, 2])
+})
+
+test('forks, merges and children are told apart from the edges alone', () => {
+  const graph = forkedAndMerged()
+  const row = (name: string) => graph.rows.find((candidate) => candidate.name === name)
+
+  assert.deepEqual(
+    graph.rows.filter((candidate) => candidate.isFork).map((candidate) => candidate.name),
+    ['posts', 'users'],
+  )
+  assert.deepEqual(row('posts')?.children, [
+    '20260104000000_comments',
+    '20260108000000_open_branch',
+  ])
+  assert.equal(row('merge')?.isMerge, true)
+  assert.deepEqual(graph.heads, ['20260108000000_open_branch', '20260107000000_likes'])
+})
+
+test('a migration whose second parent no folder declares merges nothing', () => {
+  const graph = graphOf('unresolved-parent')
+  assert.equal(graph.rows.find((row) => row.folder === '20260102000000_orphan')?.isMerge, false)
 })

@@ -14,6 +14,10 @@
   --color-ok-bg: #f0fdf4;
   --color-ok-line: #86efac;
   --color-code-bg: #f6f7f9;
+  --color-sql-keyword: #7c3aed;
+  --color-sql-string: #0f766e;
+  --color-sql-name: #1d4ed8;
+  --color-sql-number: #b45309;
 
   --font-sans: ui-sans-serif, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, monospace;
@@ -32,6 +36,10 @@
     --color-ok-bg: #0d1f14;
     --color-ok-line: #1f5133;
     --color-code-bg: #101318;
+    --color-sql-keyword: #c4a5ff;
+    --color-sql-string: #7dd3a8;
+    --color-sql-name: #8ab8ff;
+    --color-sql-number: #f0b775;
   }
 }
 

@@ -15,21 +15,46 @@ export type MigrationRow = {
   parents: string[]
   /** Those parents resolved to folder names, or left as ids when no folder declares them. */
   parentFolders: string[]
+  /** The folders that list this one in their `prevIds`, sorted. */
+  children: string[]
   createdAt: string
   /** True for a parent listed in `prevIds` that no folder declares. */
   phantom: boolean
+  /** False for a folder holding a `snapshot.json` but no `migration.sql`. */
+  hasSql: boolean
   statementCount: number
   badges: Badge[]
   /** Objects the SQL touches, deduplicated and sorted. */
   tables: string[]
   commit: Commit | null
+  /**
+   * On the longest chain from a head to a first migration. Those all sit on lane 0; which head
+   * the chain ends on is a reading aid, not a claim about which branch is `main`.
+   */
+  onTrunk: boolean
   /** Lane geometry, in lane indices. */
   lane: number
   incoming: number[]
   outgoing: number[]
   passThrough: number[]
+  /** More than one parent that a folder declares. */
   isMerge: boolean
+  /** More than one child: where two branches part. */
+  isFork: boolean
   isHead: boolean
+}
+
+/**
+ * Something the folder got wrong without breaking the graph. `unresolved-parent` is a `prevIds`
+ * entry no folder declares, `missing-sql` a snapshot without its `migration.sql`, `order` a folder
+ * that sorts before its parent. The guard prints them, and fails on them under `--strict`.
+ */
+export type GraphWarning = {
+  kind: 'unresolved-parent' | 'missing-sql' | 'order'
+  /** The migration folder it is about. */
+  folder: string
+  /** What is wrong, written to follow the folder name. */
+  message: string
 }
 
 export type Graph = {
@@ -43,6 +68,7 @@ export type Graph = {
   rows: MigrationRow[]
   heads: string[]
   unresolved: string[]
+  warnings: GraphWarning[]
 }
 
 export type MigrationPayload = { folder: string; sql: string }
@@ -87,8 +113,30 @@ export type CheckReport = {
   error?: CheckError
 }
 
-/** What `GET /api/check` answers: the exit code, the parsed report when there is one, the raw output. */
-export type CheckPayload = { code: number; report: CheckReport | null; raw: string }
+/** Which drizzle-kit a check ran, from where, and how long it took. */
+export type CheckRunner = {
+  /** The command as typed from `cwd`: `node_modules/.bin/drizzle-kit`, or `npx -y drizzle-kit`. */
+  command: string
+  /** The installed version, or empty when it could not be read — and under npx. */
+  version: string
+  /** Where it ran: the folder's parent, relative to the repository root. */
+  cwd: string
+  durationMs: number
+  viaNpx: boolean
+}
+
+/**
+ * What `GET /api/check` answers: the exit code, the parsed report when there is one, the raw
+ * output, and what ran. `needsNpx` means nothing ran: no drizzle-kit is installed near the folder,
+ * and downloading one through npx was not asked for (`&npx=1`).
+ */
+export type CheckPayload = {
+  code: number
+  report: CheckReport | null
+  raw: string
+  runner: CheckRunner | null
+  needsNpx?: boolean
+}
 
 /** A migrations folder the server found on disk, offered on the welcome screen. */
 export type MigrationDirCandidate = {
@@ -105,6 +153,8 @@ export type MigrationDirCandidate = {
    */
   source: 'drizzle.config' | 'disk' | 'default'
   migrations: number
+  /** How many open heads it has, or null when one of its snapshots cannot be read. */
+  heads: number | null
 }
 
 /** One directory offered by the path field's completion. */
